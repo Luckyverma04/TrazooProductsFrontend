@@ -247,11 +247,11 @@ const GiftPackageDrawer = ({
                     }`}
                   >
                     <div className="flex gap-3">
-                      <div className="h-16 w-16 rounded-xl overflow-hidden bg-[#FAF7F2] shrink-0 border border-gray-200">
+                      <div className="h-16 w-16 rounded-xl overflow-hidden bg-[#f1ece2] shrink-0 border border-gray-200">
                         <ProductImage
                           product={product}
                           compact
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain p-1"
                         />
                       </div>
 

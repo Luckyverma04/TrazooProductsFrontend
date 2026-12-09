@@ -108,10 +108,10 @@ const ProductQuickViewDrawer = ({
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
           {/* Product Hero */}
           <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-4 items-start">
-            <div className="aspect-square w-full sm:w-[180px] rounded-xl overflow-hidden bg-[#FAF7F2] border border-gray-200">
+            <div className="aspect-square w-full sm:w-[180px] rounded-xl overflow-hidden bg-[#f1ece2] border border-gray-200">
               <ProductImage
                 product={product}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain p-2"
                 loading="eager"
               />
             </div>

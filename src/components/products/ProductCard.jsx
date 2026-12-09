@@ -24,12 +24,12 @@ const ProductCard = ({ product, isInPackage, onQuickView, onTogglePackage }) => 
       <button
         type="button"
         onClick={() => onQuickView(product)}
-        className="relative aspect-square bg-[#FAF7F2] overflow-hidden text-left focus:outline-none"
+        className="relative aspect-square bg-[#f1ece2] overflow-hidden text-left focus:outline-none"
         aria-label={`Quick view ${product.name}`}
       >
         <ProductImage
           product={product}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300"
         />
 
         {/* MOQ Badge */}
