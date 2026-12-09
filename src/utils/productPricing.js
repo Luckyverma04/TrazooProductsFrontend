@@ -1,36 +1,17 @@
-// Category fallback images bundled locally so product cards never show broken images
-const CATEGORY_FALLBACK_IMAGES = {
-  Apparel: new URL("../assets/range/apparel.webp", import.meta.url).href,
-  Drinkware: new URL("../assets/range/drinkware.webp", import.meta.url).href,
-  Stationery: new URL("../assets/range/stationery.webp", import.meta.url).href,
-  Bags: new URL("../assets/range/bags.webp", import.meta.url).href,
-  "Electronics & Tech": new URL("../assets/range/tech.webp", import.meta.url).href,
-  "Home & Appliances": new URL("../assets/range/curated-kits.webp", import.meta.url).href,
-  Travel: new URL("../assets/range/bags.webp", import.meta.url).href,
-  Wellness: new URL("../assets/range/curated-kits.webp", import.meta.url).href,
-  "Food & Hampers": new URL("../assets/range/gourmet.webp", import.meta.url).href,
-  "Awards & Recognition": new URL("../assets/range/curated-kits.webp", import.meta.url).href,
-  "Event Merchandise": new URL("../assets/range/welcome-kits.webp", import.meta.url).href,
-  Packaging: new URL("../assets/range/welcome-kits.webp", import.meta.url).href,
-};
-
 export const NEGOTIABLE_PRICING_NOTE =
   "Prices shown are indicative estimates only and are not fixed. Final pricing may be lower or higher depending on your exact quantity, brand preference, customization, and discussion with our team.";
 
 export const WHATSAPP_NUMBER = "917024804838";
 
-export function getFallbackProductImage(category) {
-  return (
-    CATEGORY_FALLBACK_IMAGES[category] ||
-    CATEGORY_FALLBACK_IMAGES.Apparel
-  );
-}
-
 export function getProductImageUrl(product) {
-  if (Array.isArray(product?.images) && product.images.length > 0 && product.images[0]) {
-    return product.images[0];
+  const first = Array.isArray(product?.images) ? product.images[0] : "";
+  if (first && !first.includes("unsplash.com")) {
+    return first;
   }
-  return getFallbackProductImage(product?.category);
+  if (product?.slug) {
+    return `/images/products/${product.slug}.png`;
+  }
+  return "";
 }
 
 export function getSortedPricingTiers(product) {

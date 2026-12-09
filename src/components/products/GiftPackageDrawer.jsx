@@ -9,14 +9,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  getProductImageUrl,
-  getFallbackProductImage,
   getCustomizationMethods,
   getIndicativeUnitPrice,
   getCustomizationCost,
   getProductMoq,
   NEGOTIABLE_PRICING_NOTE,
 } from "../../utils/productPricing";
+import ProductImage from "./ProductImage";
 
 const QTY_PRESETS = [25, 50, 100, 250, 500];
 
@@ -248,17 +247,13 @@ const GiftPackageDrawer = ({
                     }`}
                   >
                     <div className="flex gap-3">
-                      <img
-                        src={getProductImageUrl(product)}
-                        alt={product.name}
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = getFallbackProductImage(
-                            product.category
-                          );
-                        }}
-                        className="h-16 w-16 rounded-xl object-cover bg-gray-100 shrink-0 border border-gray-200"
-                      />
+                      <div className="h-16 w-16 rounded-xl overflow-hidden bg-[#FAF7F2] shrink-0 border border-gray-200">
+                        <ProductImage
+                          product={product}
+                          compact
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">

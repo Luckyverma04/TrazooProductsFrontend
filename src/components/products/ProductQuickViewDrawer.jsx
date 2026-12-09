@@ -11,8 +11,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  getProductImageUrl,
-  getFallbackProductImage,
   getSortedPricingTiers,
   getCustomizationMethods,
   getCustomizationCost,
@@ -22,6 +20,7 @@ import {
   buildWhatsAppProductUrl,
   NEGOTIABLE_PRICING_NOTE,
 } from "../../utils/productPricing";
+import ProductImage from "./ProductImage";
 
 const ProductQuickViewDrawer = ({
   product,
@@ -109,15 +108,11 @@ const ProductQuickViewDrawer = ({
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
           {/* Product Hero */}
           <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-4 items-start">
-            <div className="aspect-square w-full sm:w-[180px] rounded-xl overflow-hidden bg-gray-100 border border-gray-200">
-              <img
-                src={getProductImageUrl(product)}
-                alt={product.name}
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = getFallbackProductImage(product.category);
-                }}
+            <div className="aspect-square w-full sm:w-[180px] rounded-xl overflow-hidden bg-[#FAF7F2] border border-gray-200">
+              <ProductImage
+                product={product}
                 className="w-full h-full object-cover"
+                loading="eager"
               />
             </div>
 

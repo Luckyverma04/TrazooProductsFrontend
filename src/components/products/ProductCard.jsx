@@ -1,7 +1,6 @@
 import { Clock, Layers, Sparkles, Check, Plus, Eye } from "lucide-react";
+import ProductImage from "./ProductImage";
 import {
-  getProductImageUrl,
-  getFallbackProductImage,
   getBestBulkDisplay,
   getCustomizationMethods,
   getProductMoq,
@@ -25,19 +24,12 @@ const ProductCard = ({ product, isInPackage, onQuickView, onTogglePackage }) => 
       <button
         type="button"
         onClick={() => onQuickView(product)}
-        className="relative aspect-square bg-gray-100 overflow-hidden text-left focus:outline-none"
+        className="relative aspect-square bg-[#FAF7F2] overflow-hidden text-left focus:outline-none"
         aria-label={`Quick view ${product.name}`}
       >
-        <img
-          src={getProductImageUrl(product)}
-          alt={product.name}
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = getFallbackProductImage(product.category);
-          }}
+        <ProductImage
+          product={product}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
-          decoding="async"
         />
 
         {/* MOQ Badge */}
