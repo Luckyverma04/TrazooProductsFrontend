@@ -5,6 +5,7 @@ const CATEGORY_FALLBACK_IMAGES = {
   Stationery: new URL("../assets/range/stationery.webp", import.meta.url).href,
   Bags: new URL("../assets/range/bags.webp", import.meta.url).href,
   "Electronics & Tech": new URL("../assets/range/tech.webp", import.meta.url).href,
+  "Home & Appliances": new URL("../assets/range/curated-kits.webp", import.meta.url).href,
   Travel: new URL("../assets/range/bags.webp", import.meta.url).href,
   Wellness: new URL("../assets/range/curated-kits.webp", import.meta.url).href,
   "Food & Hampers": new URL("../assets/range/gourmet.webp", import.meta.url).href,

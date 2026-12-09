@@ -1,11 +1,21 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   Filter,
   Search,
   X,
   RotateCcw,
+  Sparkles,
+  Users,
+  Gift,
+  Award,
+  Mic,
+  Handshake,
+  Coffee,
+  Package,
+  Truck,
+  ShieldCheck,
+  Layers,
+  ArrowRight,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import API from "../config/api";
@@ -25,58 +35,13 @@ import {
   getCustomizationCost,
 } from "../utils/productPricing";
 
-// Programme cards data - using programmes folder images
-const PROGRAMMES = [
-  {
-    id: 1,
-    title: "Employee Onboarding",
-    occasion: "Onboarding",
-    icon: "👥",
-    image: new URL("../assets/programmes/onboarding.webp", import.meta.url).href,
-  },
-  {
-    id: 2,
-    title: "Festive Gifting",
-    occasion: "Diwali",
-    icon: "📦",
-    image: new URL("../assets/programmes/festive.webp", import.meta.url).href,
-  },
-  {
-    id: 3,
-    title: "Rewards & Recognition",
-    occasion: "Rewards",
-    icon: "🏆",
-    image: new URL("../assets/programmes/rewards.webp", import.meta.url).href,
-  },
-  {
-    id: 4,
-    title: "Events & Conferences",
-    occasion: "Events",
-    icon: "🎤",
-    image: new URL("../assets/programmes/events.webp", import.meta.url).href,
-  },
-  {
-    id: 5,
-    title: "Client & Partner Gifting",
-    occasion: "Client Gift",
-    icon: "🤝",
-    image: new URL("../assets/programmes/client.webp", import.meta.url).href,
-  },
-  {
-    id: 6,
-    title: "Institutional Gifting",
-    occasion: "New Year",
-    icon: "🏛️",
-    image: new URL("../assets/programmes/institutional.webp", import.meta.url).href,
-  },
-];
-
 const CATEGORIES = [
   "Apparel",
   "Drinkware",
   "Stationery",
   "Bags",
   "Electronics & Tech",
+  "Home & Appliances",
   "Travel",
   "Wellness",
   "Food & Hampers",
@@ -86,10 +51,10 @@ const CATEGORIES = [
 ];
 
 const BUDGET_OPTIONS = [
-  { label: "Under ₹500", value: "under-500" },
-  { label: "₹500 to ₹1,000", value: "500-1000" },
-  { label: "₹1,000 to ₹2,500", value: "1000-2500" },
-  { label: "₹2,500+", value: "2500-plus" },
+  { label: "Under ₹500", shortLabel: "Under ₹500", value: "under-500" },
+  { label: "₹500 – ₹1,500", shortLabel: "₹500–₹1,500", value: "500-1500" },
+  { label: "₹1,500 – ₹3,000", shortLabel: "₹1,500–₹3,000", value: "1500-3000" },
+  { label: "₹3,000+", shortLabel: "₹3,000+", value: "3000-plus" },
 ];
 
 const OCCASION_OPTIONS = [
@@ -105,6 +70,18 @@ const MOQ_OPTIONS = [
   { label: "≤25 pcs", value: "25" },
   { label: "≤50 pcs", value: "50" },
   { label: "≤100 pcs", value: "100" },
+];
+
+// Sleek Occasion & Spotlight Pill Bar items
+const OCCASION_PILLS = [
+  { id: "all", label: "All Occasions", type: "all", Icon: Sparkles },
+  { id: "Onboarding", label: "Onboarding", type: "occasion", value: "Onboarding", Icon: Users },
+  { id: "Diwali", label: "Festive & Diwali", type: "occasion", value: "Diwali", Icon: Gift },
+  { id: "Rewards", label: "Rewards & Recognition", type: "occasion", value: "Rewards", Icon: Award },
+  { id: "Events", label: "Events & Conferences", type: "occasion", value: "Events", Icon: Mic },
+  { id: "Client Gift", label: "Client & Partner", type: "occasion", value: "Client Gift", Icon: Handshake },
+  { id: "Home & Appliances", label: "Home & Appliances", type: "category", value: "Home & Appliances", Icon: Coffee },
+  { id: "Food & Hampers", label: "Dry Fruits & Hampers", type: "category", value: "Food & Hampers", Icon: Package },
 ];
 
 const PACKAGE_STORAGE_KEY = "trazoo_gift_package_v1";
@@ -135,167 +112,6 @@ const filtersFromParams = (params) => {
       ? params.get("moq")
       : "",
   };
-};
-
-/* ================= PROGRAMME CAROUSEL ================= */
-const ProgrammeCarousel = ({ onSelectOccasion }) => {
-  const carouselRef = useRef(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const autoScrollIntervalRef = useRef(null);
-
-  const updateScrollState = () => {
-    const carousel = carouselRef.current;
-    if (!carousel) return;
-    const { scrollLeft, scrollWidth, clientWidth } = carousel;
-    const maxScroll = Math.max(scrollWidth - clientWidth, 0);
-    setCanScrollLeft(scrollLeft > 5);
-    setCanScrollRight(scrollLeft < maxScroll - 5);
-    setScrollProgress(maxScroll > 0 ? (scrollLeft / maxScroll) * 100 : 0);
-  };
-
-  const scroll = (direction) => {
-    const carousel = carouselRef.current;
-    if (!carousel) return;
-    const amount = carousel.clientWidth * 0.85;
-    carousel.scrollBy({
-      left: direction === "left" ? -amount : amount,
-      behavior: "smooth",
-    });
-  };
-
-  const autoScroll = () => {
-    const carousel = carouselRef.current;
-    if (!carousel) return;
-    const { scrollLeft, scrollWidth, clientWidth } = carousel;
-    const maxScroll = scrollWidth - clientWidth;
-    if (scrollLeft >= maxScroll - 10) {
-      carousel.scrollTo({ left: 0, behavior: "smooth" });
-    } else {
-      carousel.scrollBy({ left: carousel.clientWidth * 0.85, behavior: "smooth" });
-    }
-  };
-
-  useEffect(() => {
-    updateScrollState();
-    const carousel = carouselRef.current;
-    if (!carousel) return;
-
-    autoScrollIntervalRef.current = setInterval(autoScroll, 5000);
-    carousel.addEventListener("scroll", updateScrollState, { passive: true });
-    window.addEventListener("resize", updateScrollState);
-
-    return () => {
-      if (autoScrollIntervalRef.current) clearInterval(autoScrollIntervalRef.current);
-      carousel.removeEventListener("scroll", updateScrollState);
-      window.removeEventListener("resize", updateScrollState);
-    };
-  }, []);
-
-  return (
-    <div className="relative mb-12">
-      <style>{`
-        .programme-carousel-scroll {
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-        }
-        .programme-carousel-scroll::-webkit-scrollbar {
-          display: none;
-        }
-        .programme-card {
-          flex: 0 0 calc((100% - 72px) / 4);
-          height: auto;
-          aspect-ratio: 0.86 / 1;
-        }
-        @media (max-width: 1024px) {
-          .programme-card {
-            flex-basis: calc((100% - 24px) / 2);
-            aspect-ratio: 1 / 0.9;
-          }
-        }
-        @media (max-width: 640px) {
-          .programme-card {
-            flex-basis: 100%;
-            aspect-ratio: 1 / 0.9;
-          }
-        }
-      `}</style>
-
-      <div className="absolute -left-14 top-1/2 -translate-y-1/2 z-20 hidden 2xl:block">
-        <button
-          type="button"
-          onClick={() => scroll("left")}
-          disabled={!canScrollLeft}
-          aria-label="Previous programmes"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-300 bg-white shadow-sm transition-opacity hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <ChevronLeft size={20} color="#111111" strokeWidth={2} />
-        </button>
-      </div>
-
-      <div className="absolute -right-14 top-1/2 -translate-y-1/2 z-20 hidden 2xl:block">
-        <button
-          type="button"
-          onClick={() => scroll("right")}
-          disabled={!canScrollRight}
-          aria-label="Next programmes"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-300 bg-white shadow-sm transition-opacity hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <ChevronRight size={20} color="#111111" strokeWidth={2} />
-        </button>
-      </div>
-
-      <div className="overflow-hidden">
-        <div
-          ref={carouselRef}
-          className="programme-carousel-scroll flex gap-6 overflow-x-auto scroll-smooth px-0"
-        >
-          {PROGRAMMES.map((prog) => (
-            <button
-              type="button"
-              key={prog.id}
-              onClick={() => onSelectOccasion(prog.occasion)}
-              className="programme-card rounded-3xl overflow-hidden group cursor-pointer text-left"
-            >
-              <div className="relative w-full h-full">
-                <img
-                  src={prog.image}
-                  alt={prog.title}
-                  width="640"
-                  height="744"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
-                <div className="absolute top-4 right-4">
-                  <div className="w-12 h-12 rounded-full bg-orange-500 flex items-center justify-center text-white text-lg font-bold shadow-lg">
-                    {prog.icon}
-                  </div>
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 p-6">
-                  <h3 className="text-white text-xl font-semibold leading-tight">
-                    {prog.title}
-                  </h3>
-                  <p className="text-xs text-white/80 mt-1">
-                    Filter by {prog.occasion} →
-                  </p>
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-6 w-full h-1 bg-gray-200 rounded-full overflow-hidden">
-        <div
-          className="h-full bg-orange-500 rounded-full transition-all duration-300"
-          style={{ width: `${scrollProgress}%` }}
-        />
-      </div>
-    </div>
-  );
 };
 
 /* ================= FILTER GROUPS ================= */
@@ -344,7 +160,7 @@ const MoqFilterGroup = ({ selected, onSelect }) => (
             onClick={() => onSelect(active ? "" : opt.value)}
             className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
               active
-                ? "border-orange-500 bg-orange-500 text-white"
+                ? "border-[#0F172A] bg-[#0F172A] text-white"
                 : "border-gray-300 bg-white text-gray-700 hover:border-orange-300"
             }`}
           >
@@ -582,14 +398,65 @@ const ProductRange = () => {
     setDebouncedSearch("");
   };
 
-  const handleSelectProgrammeOccasion = (occasion) => {
-    setFilters((prev) => ({
-      ...prev,
-      occasion: prev.occasion.includes(occasion)
-        ? prev.occasion
-        : [occasion],
-    }));
+  // Handle sleek Occasion / Spotlight pill clicks
+  const handleOccasionPillClick = (pill) => {
+    if (pill.type === "all") {
+      setFilters((prev) => ({ ...prev, occasion: [], category: [] }));
+      return;
+    }
+
+    if (pill.type === "occasion") {
+      const isAlreadyActive =
+        filters.occasion.length === 1 && filters.occasion[0] === pill.value;
+      setFilters((prev) => ({
+        ...prev,
+        occasion: isAlreadyActive ? [] : [pill.value],
+        category: [],
+      }));
+      return;
+    }
+
+    if (pill.type === "category") {
+      const isAlreadyActive =
+        filters.category.length === 1 && filters.category[0] === pill.value;
+      setFilters((prev) => ({
+        ...prev,
+        category: isAlreadyActive ? [] : [pill.value],
+        occasion: [],
+      }));
+    }
+  };
+
+  const isPillActive = (pill) => {
+    if (pill.type === "all") {
+      return filters.occasion.length === 0 && filters.category.length === 0;
+    }
+    if (pill.type === "occasion") {
+      return filters.occasion.includes(pill.value);
+    }
+    if (pill.type === "category") {
+      return filters.category.includes(pill.value);
+    }
+    return false;
+  };
+
+  const handleQuickBudgetClick = (budgetValue) => {
+    setFilters((prev) => {
+      const exists = prev.budget.includes(budgetValue);
+      return {
+        ...prev,
+        budget: exists ? [] : [budgetValue],
+      };
+    });
     catalogSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const handleBuildKitAction = () => {
+    if (packageState.items.length > 0) {
+      setIsPackageDrawerOpen(true);
+    } else {
+      catalogSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   // Gift Package actions
@@ -664,70 +531,195 @@ const ProductRange = () => {
     <>
       <SEO
         title="Corporate Gifting Products | Branded Merchandise & Custom Kits | Trazoo"
-        description="Explore Trazoo corporate gifting products: branded apparel, drinkware, bags, stationery, tech accessories, gourmet hampers and custom kits for employees, clients and events across India."
+        description="Explore Trazoo corporate gifting products: branded apparel, drinkware, bags, stationery, tech accessories, home appliances, gourmet hampers and custom kits across India."
         path="/products"
       />
 
       <Navbar />
 
-      <main className="bg-white pt-20 pb-28 px-4 md:px-8">
-        <div className="max-w-7xl mx-auto">
-          {/* ===== BREADCRUMB ===== */}
-          <div className="flex items-center gap-2 text-sm text-gray-600 mb-8">
-            <Link to="/" className="hover:text-gray-900">
-              Home
-            </Link>
-            <span>/</span>
-            <span className="text-gray-900 font-medium">Products</span>
+      <main className="bg-[#FFFDF9] pt-16 sm:pt-20 pb-28">
+        <style>{`
+          .occasion-pill-scroll {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+          }
+          .occasion-pill-scroll::-webkit-scrollbar {
+            display: none;
+          }
+        `}</style>
+
+        {/* ===== SLEEK LUXURY B2B CATALOG HEADER (Navy + Warm Ivory + Burnt Orange) ===== */}
+        <section className="border-b border-[#EDE6DA] bg-gradient-to-b from-[#FAF7F2] to-[#FFFDF9] px-4 md:px-8 py-6 sm:py-8">
+          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-6 lg:gap-10 items-center">
+            {/* Left: Editorial Copy & Trust Signals */}
+            <div>
+              <nav
+                aria-label="Breadcrumb"
+                className="flex items-center gap-2 text-xs font-medium text-gray-500 mb-3"
+              >
+                <Link to="/" className="hover:text-[#0F172A] transition-colors">
+                  Home
+                </Link>
+                <span>/</span>
+                <span className="text-[#0F172A] font-semibold">Products</span>
+              </nav>
+
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-serif text-[#0F172A] leading-[1.15] tracking-tight mb-2.5">
+                Corporate Gifting,{" "}
+                <span className="text-[#D95D16] italic font-serif">
+                  Curated Around Your Brand.
+                </span>
+              </h1>
+
+              <p className="text-sm sm:text-[15px] text-gray-600 leading-relaxed max-w-2xl mb-4">
+                Source from top brands like Borosil, Wonderchef, American
+                Tourister, Lavie, Zebronics &amp; custom OEMs — branded and
+                delivered pan-India.
+              </p>
+
+              {/* 3 Minimal Trust Badges */}
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5DEC9] bg-white px-3 py-1 text-xs font-semibold text-[#0F172A]">
+                  <Layers size={13} className="text-[#D95D16]" />
+                  30,000+ Kits Shipped
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5DEC9] bg-white px-3 py-1 text-xs font-semibold text-[#0F172A]">
+                  <ShieldCheck size={13} className="text-[#D95D16]" />
+                  Any-Brand Sourcing
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5DEC9] bg-white px-3 py-1 text-xs font-semibold text-[#0F172A]">
+                  <Truck size={13} className="text-[#D95D16]" />
+                  12,000+ PIN Codes
+                </span>
+              </div>
+            </div>
+
+            {/* Right: Premium Quick Budget & Kit Starter Card */}
+            <div className="rounded-2xl bg-[#0F172A] p-5 sm:p-6 text-white shadow-xl border border-[#1E293B] relative overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-[#F36F21]/20 blur-2xl"
+              />
+              <div className="relative space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
+                    Quick Budget &amp; Kit Starter
+                  </span>
+                  <span className="text-[11px] text-slate-300">
+                    Indicative • Negotiable
+                  </span>
+                </div>
+
+                {/* Quick Budget Pills */}
+                <div>
+                  <p className="text-xs text-slate-300 mb-2">
+                    Filter by indicative per-unit budget:
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2">
+                    {BUDGET_OPTIONS.map((b) => {
+                      const active = filters.budget.includes(b.value);
+                      return (
+                        <button
+                          key={b.value}
+                          type="button"
+                          onClick={() => handleQuickBudgetClick(b.value)}
+                          className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition-all text-center border ${
+                            active
+                              ? "bg-[#F36F21] border-[#F36F21] text-white shadow-sm"
+                              : "bg-slate-800/80 border-slate-700 text-slate-100 hover:border-orange-400/60 hover:bg-slate-800"
+                          }`}
+                        >
+                          {b.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Dual Action Buttons */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleBuildKitAction}
+                    className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F36F21] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#D95D16] transition-colors"
+                  >
+                    {packageState.items.length > 0
+                      ? `Open Kit (${packageState.items.length} items)`
+                      : "Build a 4–5 Item Custom Kit"}
+                    <ArrowRight size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPackageEnquiry("CUSTOM_SOURCING")}
+                    className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-transparent px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                  >
+                    Request Any Brand
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
+        </section>
 
-          {/* ===== HEADING + PROGRAMME CAROUSEL ===== */}
-          <div className="mb-14">
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">
-              Gifting Events
-            </p>
-            <h1 className="text-4xl md:text-5xl font-serif text-gray-900 mb-10">
-              Every occasion a company{" "}
-              <span className="text-orange-500 italic font-serif">
-                gifts on.
-              </span>
-            </h1>
-
-            <ProgrammeCarousel
-              onSelectOccasion={handleSelectProgrammeOccasion}
-            />
+        {/* ===== SLEEK OCCASION FILTER STRIP (Replaces Clunky Image Slider) ===== */}
+        <section className="border-b border-gray-200 bg-white/95 sticky top-16 z-20 backdrop-blur-sm">
+          <div className="max-w-7xl mx-auto px-4 md:px-8 py-3">
+            <div className="occasion-pill-scroll flex items-center gap-2 overflow-x-auto">
+              {OCCASION_PILLS.map((pill) => {
+                const active = isPillActive(pill);
+                const PillIcon = pill.Icon;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => handleOccasionPillClick(pill)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all border ${
+                      active
+                        ? "bg-[#0F172A] border-[#0F172A] text-white shadow-sm"
+                        : "bg-[#FAF7F2] border-[#E5DEC9] text-[#0F172A] hover:border-[#F36F21] hover:bg-orange-50"
+                    }`}
+                  >
+                    <PillIcon
+                      size={14}
+                      className={active ? "text-orange-400" : "text-[#D95D16]"}
+                    />
+                    <span>{pill.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        </section>
 
-          {/* ===== CATALOG HEADER + SEARCH BAR ===== */}
-          <div ref={catalogSectionRef} className="scroll-mt-24">
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 mb-8">
+        {/* ===== MAIN CATALOG SECTION ===== */}
+        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-7">
+          <div ref={catalogSectionRef} className="scroll-mt-32">
+            {/* Search & Sort Toolbar */}
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-2">
-                  Corporate Gifting Catalog
-                </p>
-                <h2 className="text-3xl font-serif text-gray-900">
-                  Pick products &amp; build your custom kit.
+                <h2 className="text-xl sm:text-2xl font-serif text-[#0F172A]">
+                  Pick products &amp; build your custom kit
                 </h2>
-                <p className="text-sm text-gray-600 mt-1.5">
-                  All prices are indicative bulk estimates. Select multiple
-                  items to build a custom package or request any specific brand.
+                <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+                  All prices are indicative bulk estimates (excl. GST). Select
+                  multiple items for a custom package or request any specific
+                  brand.
                 </p>
               </div>
 
-              {/* Search + Sort */}
-              <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+              <div className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto">
                 <div className="relative flex-1 sm:w-80">
                   <Search
-                    size={17}
+                    size={16}
                     className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                   />
                   <input
                     type="search"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Search bottles, polo, laptop bag, Diwali..."
+                    placeholder="Search Borosil, Air Fryer, Dry Fruits, Bag..."
                     aria-label="Search corporate gifting products"
-                    className="min-h-11 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-9 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none"
+                    className="min-h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-9 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#F36F21] focus:outline-none"
                   />
                   {searchInput && (
                     <button
@@ -745,7 +737,7 @@ const ProductRange = () => {
                   aria-label="Sort products"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="min-h-11 rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-800 focus:border-orange-500 focus:outline-none"
+                  className="min-h-10 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-800 focus:border-[#F36F21] focus:outline-none"
                 >
                   <option value="price_asc">Price: Low to High</option>
                   <option value="price_desc">Price: High to Low</option>
@@ -756,11 +748,11 @@ const ProductRange = () => {
             </div>
 
             {/* Mobile Filter Button */}
-            <div className="mb-6 md:hidden">
+            <div className="mb-5 md:hidden">
               <button
                 type="button"
                 onClick={() => setIsFilterDrawerOpen(true)}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-3 font-semibold text-gray-900 transition-colors hover:bg-gray-50"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2.5 font-semibold text-gray-900 transition-colors hover:bg-gray-50"
               >
                 <Filter size={18} />
                 <span>Filters</span>
@@ -776,9 +768,9 @@ const ProductRange = () => {
             <div className="grid grid-cols-1 md:grid-cols-[230px_1fr] gap-8 lg:gap-10">
               {/* Desktop Sidebar */}
               <aside className="hidden md:block md:border-r md:border-gray-200 md:pr-6">
-                <div className="sticky top-24">
+                <div className="sticky top-32">
                   <div className="flex items-center justify-between mb-6">
-                    <span className="text-xs font-bold uppercase tracking-widest text-gray-900">
+                    <span className="text-xs font-bold uppercase tracking-widest text-[#0F172A]">
                       Filters
                     </span>
                     {activeFilterCount > 0 && (
@@ -919,7 +911,7 @@ const ProductRange = () => {
 
                 {/* Empty State */}
                 {!loading && !fetchError && products.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-gray-300 py-16 px-4 text-center">
+                  <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-16 px-4 text-center">
                     <p className="text-gray-700 font-medium mb-2">
                       No products match your current search or filters.
                     </p>
@@ -975,7 +967,7 @@ const ProductRange = () => {
             <p className="text-xs font-bold uppercase tracking-widest text-orange-500 mb-4">
               Next Steps
             </p>
-            <h2 className="text-3xl md:text-4xl font-serif text-gray-900 mb-4">
+            <h2 className="text-3xl md:text-4xl font-serif text-[#0F172A] mb-4">
               Tell us what you need to send.
             </h2>
             <p className="text-gray-600 max-w-2xl mx-auto mb-8 text-sm md:text-base">

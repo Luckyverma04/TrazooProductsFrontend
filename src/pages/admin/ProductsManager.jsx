@@ -20,6 +20,7 @@ const ALLOWED_CATEGORIES = [
   "Stationery",
   "Bags",
   "Electronics & Tech",
+  "Home & Appliances",
   "Travel",
   "Wellness",
   "Food & Hampers",
