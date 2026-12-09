@@ -399,9 +399,18 @@ const ProductRange = () => {
       setProducts(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
       console.error("Failed to fetch products:", error);
-      setFetchError(
-        "Unable to load products right now. Please try again in a moment."
-      );
+      const serverMsg = error.response?.data?.message;
+      const isNetworkErr = !error.response;
+      if (import.meta.env.DEV && isNetworkErr) {
+        setFetchError(
+          `Cannot reach local backend (${API.defaults.baseURL}). Make sure backend is running: cd d:\\Project_04\\backend && npm run dev`
+        );
+      } else {
+        setFetchError(
+          serverMsg ||
+            "Unable to load products right now. Please try again in a moment."
+        );
+      }
     } finally {
       setLoading(false);
     }
