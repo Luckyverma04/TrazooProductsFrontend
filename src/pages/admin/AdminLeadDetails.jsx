@@ -371,7 +371,7 @@ const AdminLeadDetails = () => {
                   </div>
                 )}
 
-                {lead.location && (
+                {(lead.deliveryCity || lead.location) && (
                   <div className="flex items-start space-x-3">
                     <div className="bg-purple-100 p-2 rounded-lg flex-shrink-0">
                       <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -380,8 +380,22 @@ const AdminLeadDetails = () => {
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs text-gray-500 font-medium">Location</p>
-                      <p className="text-sm text-gray-900">{lead.location}</p>
+                      <p className="text-xs text-gray-500 font-medium">Delivery City / Location</p>
+                      <p className="text-sm text-gray-900">{lead.deliveryCity || lead.location}</p>
+                    </div>
+                  </div>
+                )}
+
+                {lead.company && (
+                  <div className="flex items-start space-x-3">
+                    <div className="bg-amber-100 p-2 rounded-lg flex-shrink-0">
+                      <svg className="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5" />
+                      </svg>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs text-gray-500 font-medium">Company</p>
+                      <p className="text-sm text-gray-900">{lead.company}</p>
                     </div>
                   </div>
                 )}
@@ -548,8 +562,138 @@ const AdminLeadDetails = () => {
             </div>
           </div>
 
-          {/* ── Right Column – Activity & Communications ── */}
+          {/* ── Right Column – Package Details, Activity & Communications ── */}
           <div className="lg:col-span-2 space-y-6">
+            {/* Gift Package / Custom Sourcing Details */}
+            {(lead.items?.length > 0 ||
+              lead.customBrandRequest ||
+              lead.kitQuantity ||
+              lead.occasion ||
+              lead.notes ||
+              lead.requirement) && (
+              <div className="bg-white rounded-xl shadow-lg p-6 border border-orange-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <h2 className="text-lg font-bold text-gray-900">
+                    Gift Package &amp; Requirement Details
+                  </h2>
+                  {lead.enquiryType && (
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-200">
+                      {lead.enquiryType.replace("_", " ")}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                  <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                    <p className="text-xs text-gray-500">Kit Quantity</p>
+                    <p className="text-sm font-bold text-gray-900">
+                      {lead.kitQuantity || lead.quantity || "N/A"}
+                    </p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                    <p className="text-xs text-gray-500">Occasion</p>
+                    <p className="text-sm font-bold text-gray-900">
+                      {lead.occasion || "N/A"}
+                    </p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                    <p className="text-xs text-gray-500">Needed By</p>
+                    <p className="text-sm font-bold text-gray-900">
+                      {lead.neededByDate || lead.requiredBy
+                        ? new Date(lead.neededByDate || lead.requiredBy).toLocaleDateString("en-IN")
+                        : "N/A"}
+                    </p>
+                  </div>
+                  <div className="bg-orange-50 rounded-lg p-3 border border-orange-200">
+                    <p className="text-xs text-orange-700">Server Est. Total</p>
+                    <p className="text-sm font-bold text-orange-700">
+                      {lead.estimatedTotal
+                        ? `₹${Number(lead.estimatedTotal).toLocaleString("en-IN")} + GST`
+                        : lead.overallBudget || "N/A"}
+                    </p>
+                  </div>
+                </div>
+
+                {lead.customBrandRequest && (
+                  <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1">
+                      Custom Brand / Sourcing Request
+                    </p>
+                    <p className="text-sm text-amber-950">{lead.customBrandRequest}</p>
+                  </div>
+                )}
+
+                {lead.notes && (
+                  <div className="mb-4 rounded-lg bg-gray-50 p-3.5 border border-gray-200">
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">
+                      Buyer Notes
+                    </p>
+                    <p className="text-sm text-gray-800">{lead.notes}</p>
+                  </div>
+                )}
+
+                {lead.items && lead.items.length > 0 && (
+                  <div className="overflow-x-auto rounded-lg border border-gray-200">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
+                        <tr>
+                          <th className="px-3 py-2.5">Product</th>
+                          <th className="px-3 py-2.5">Branding Method</th>
+                          <th className="px-3 py-2.5 text-right">Base Est.</th>
+                          <th className="px-3 py-2.5 text-right">Branding Est.</th>
+                          <th className="px-3 py-2.5 text-right">Unit Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200">
+                        {lead.items.map((item, idx) => (
+                          <tr key={idx}>
+                            <td className="px-3 py-2.5 font-medium text-gray-900">
+                              {item.productName}
+                            </td>
+                            <td className="px-3 py-2.5 text-gray-700">
+                              {item.brandingMethod || "None"}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-gray-700">
+                              ₹{Number(item.indicativeUnitPrice || 0).toLocaleString("en-IN")}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-gray-700">
+                              ₹{Number(item.indicativeBrandingCost || 0).toLocaleString("en-IN")}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-bold text-gray-900">
+                              ₹{Number(item.lineUnitTotal || 0).toLocaleString("en-IN")}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {lead.estimatedPerKit != null && (
+                      <div className="bg-gray-50 px-3 py-2.5 text-xs font-semibold text-gray-700 flex justify-between border-t border-gray-200">
+                        <span>Server-Computed Indicative Per Kit</span>
+                        <span className="text-orange-700">
+                          ₹{Number(lead.estimatedPerKit).toLocaleString("en-IN")}/kit
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!lead.items?.length && lead.requirement && (
+                  <p className="text-sm text-gray-700">
+                    <span className="font-semibold">Summary:</span> {lead.requirement}
+                  </p>
+                )}
+
+                {(lead.utm?.source || lead.utm?.campaign) && (
+                  <p className="mt-3 text-xs text-gray-500">
+                    Attribution:{" "}
+                    {[lead.utm.source, lead.utm.medium, lead.utm.campaign]
+                      .filter(Boolean)
+                      .join(" / ")}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Activity History */}
             <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
               <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
