@@ -10,6 +10,7 @@ const OCCASION_OPTIONS = [
   "Events",
   "Client Gift",
   "Rewards",
+  "Institutional",
   "Other",
 ];
 

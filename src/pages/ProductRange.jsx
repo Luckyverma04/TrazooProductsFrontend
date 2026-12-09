@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Layers,
   ArrowRight,
+  Building2,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import API from "../config/api";
@@ -64,6 +65,53 @@ const OCCASION_OPTIONS = [
   "Events",
   "Client Gift",
   "Rewards",
+  "Institutional",
+];
+
+// 2x3 Interactive Gifting Occasions Grid for Hero Right Side
+const HERO_OCCASION_CARDS = [
+  {
+    id: "Onboarding",
+    title: "Employee Onboarding",
+    subtitle: "Welcome kits & day-one essentials",
+    occasion: "Onboarding",
+    Icon: Users,
+  },
+  {
+    id: "Diwali",
+    title: "Festive Gifting",
+    subtitle: "Diwali, New Year & dry fruit hampers",
+    occasion: "Diwali",
+    Icon: Gift,
+  },
+  {
+    id: "Rewards",
+    title: "Rewards & Recognition",
+    subtitle: "Milestones, trophies & appliances",
+    occasion: "Rewards",
+    Icon: Award,
+  },
+  {
+    id: "Events",
+    title: "Events & Conferences",
+    subtitle: "Swag bags, apparel & lanyards",
+    occasion: "Events",
+    Icon: Mic,
+  },
+  {
+    id: "Client Gift",
+    title: "Client & Partner Gifting",
+    subtitle: "Executive & luxury hampers",
+    occasion: "Client Gift",
+    Icon: Handshake,
+  },
+  {
+    id: "Institutional",
+    title: "Institutional Gifting",
+    subtitle: "Bulk corporate & academic kits",
+    occasion: "Institutional",
+    Icon: Building2,
+  },
 ];
 
 const MOQ_OPTIONS = [
@@ -440,23 +488,17 @@ const ProductRange = () => {
     return false;
   };
 
-  const handleQuickBudgetClick = (budgetValue) => {
+  const handleHeroOccasionClick = (occasion) => {
     setFilters((prev) => {
-      const exists = prev.budget.includes(budgetValue);
+      const isAlreadyActive =
+        prev.occasion.length === 1 && prev.occasion[0] === occasion;
       return {
         ...prev,
-        budget: exists ? [] : [budgetValue],
+        occasion: isAlreadyActive ? [] : [occasion],
+        category: [],
       };
     });
     catalogSectionRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const handleBuildKitAction = () => {
-    if (packageState.items.length > 0) {
-      setIsPackageDrawerOpen(true);
-    } else {
-      catalogSectionRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
   };
 
   // Gift Package actions
@@ -594,68 +636,79 @@ const ProductRange = () => {
               </div>
             </div>
 
-            {/* Right: Premium Quick Budget & Kit Starter Card */}
-            <div className="rounded-2xl bg-[#0F172A] p-5 sm:p-6 text-white shadow-xl border border-[#1E293B] relative overflow-hidden">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-[#F36F21]/20 blur-2xl"
-              />
-              <div className="relative space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
-                    Quick Budget &amp; Kit Starter
-                  </span>
-                  <span className="text-[11px] text-slate-300">
-                    Indicative • Negotiable
-                  </span>
-                </div>
-
-                {/* Quick Budget Pills */}
-                <div>
-                  <p className="text-xs text-slate-300 mb-2">
-                    Filter by indicative per-unit budget:
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2">
-                    {BUDGET_OPTIONS.map((b) => {
-                      const active = filters.budget.includes(b.value);
-                      return (
-                        <button
-                          key={b.value}
-                          type="button"
-                          onClick={() => handleQuickBudgetClick(b.value)}
-                          className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition-all text-center border ${
-                            active
-                              ? "bg-[#F36F21] border-[#F36F21] text-white shadow-sm"
-                              : "bg-slate-800/80 border-slate-700 text-slate-100 hover:border-orange-400/60 hover:bg-slate-800"
-                          }`}
-                        >
-                          {b.shortLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Dual Action Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            {/* Right: Sleek 2x3 Interactive Gifting Occasions Grid */}
+            <div>
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#0F172A]/70">
+                  Browse by Gifting Occasion
+                </span>
+                {filters.occasion.length > 0 && (
                   <button
                     type="button"
-                    onClick={handleBuildKitAction}
-                    className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F36F21] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#D95D16] transition-colors"
+                    onClick={() =>
+                      setFilters((prev) => ({ ...prev, occasion: [] }))
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#D95D16] hover:underline"
                   >
-                    {packageState.items.length > 0
-                      ? `Open Kit (${packageState.items.length} items)`
-                      : "Build a 4–5 Item Custom Kit"}
-                    <ArrowRight size={15} />
+                    <RotateCcw size={12} />
+                    Show All
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => openPackageEnquiry("CUSTOM_SOURCING")}
-                    className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-transparent px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
-                  >
-                    Request Any Brand
-                  </button>
-                </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {HERO_OCCASION_CARDS.map((card) => {
+                  const CardIcon = card.Icon;
+                  const active =
+                    filters.occasion.length === 1 &&
+                    filters.occasion[0] === card.occasion;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => handleHeroOccasionClick(card.occasion)}
+                      className={`group flex flex-col sm:flex-row items-start gap-2 sm:gap-3 rounded-xl border p-2.5 sm:p-3 text-left transition-all ${
+                        active
+                          ? "border-[#F36F21] bg-orange-50/80 ring-2 ring-[#F36F21]/80 shadow-sm"
+                          : "border-[#E6DFD3] bg-white hover:border-[#F36F21]/60 hover:bg-[#FAF7F2] hover:shadow-sm"
+                      }`}
+                    >
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                          active
+                            ? "bg-[#F36F21] text-white"
+                            : "bg-[#FAF7F2] text-[#D95D16] border border-[#EDE6DA] group-hover:bg-[#0F172A] group-hover:text-white group-hover:border-[#0F172A]"
+                        }`}
+                      >
+                        <CardIcon size={17} />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs sm:text-[13px] font-bold text-[#0F172A] leading-snug">
+                          {card.title}
+                        </h3>
+                        <p className="text-[11px] text-gray-500 leading-snug mt-0.5 line-clamp-2">
+                          {card.subtitle}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 text-right">
+                <button
+                  type="button"
+                  onClick={() => openPackageEnquiry("CUSTOM_SOURCING")}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A]/80 hover:text-[#D95D16] transition-colors"
+                >
+                  <span>
+                    Looking for a specific brand or custom item?{" "}
+                    <span className="text-[#D95D16] underline underline-offset-2">
+                      Request Custom Sourcing
+                    </span>
+                  </span>
+                  <ArrowRight size={13} className="text-[#D95D16]" />
+                </button>
               </div>
             </div>
           </div>
