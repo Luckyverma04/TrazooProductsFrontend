@@ -34,20 +34,21 @@
       href="https://trazooglobal.com/"
     />
 
-    <!-- LCP Hero Image Preload -->
-    <link
-      rel="preload"
-      as="image"
-      href="/hero-lcp/curated-kits-640.webp"
-      imagesrcset="
-        /hero-lcp/curated-kits-320.webp 320w,
-        /hero-lcp/curated-kits-480.webp 480w,
-        /hero-lcp/curated-kits-640.webp 640w
-      "
-      imagesizes="(max-width: 640px) 180px, (max-width: 768px) 220px, 260px"
-      type="image/webp"
-      fetchpriority="high"
-    />
+    <!-- LCP Hero Image Preload (Home route only so /products & subroutes don't warn on unused preload) -->
+    <script>
+      if (window.location.pathname === "/") {
+        var l = document.createElement("link");
+        l.rel = "preload";
+        l.as = "image";
+        l.href = "/hero-lcp/curated-kits-640.webp";
+        l.imageSrcset =
+          "/hero-lcp/curated-kits-320.webp 320w, /hero-lcp/curated-kits-480.webp 480w, /hero-lcp/curated-kits-640.webp 640w";
+        l.imageSizes = "(max-width: 640px) 180px, (max-width: 768px) 220px, 260px";
+        l.type = "image/webp";
+        l.fetchPriority = "high";
+        document.head.appendChild(l);
+      }
+    </script>
 
     <!-- Open Graph -->
     <meta
