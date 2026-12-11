@@ -399,12 +399,17 @@ const ProductRange = () => {
       if (activeSort === "curated" || activeSort === "shuffle") {
         params.set("seed", String(rotationSeed));
       }
+      // Pagination params (default page=1, limit=60)
+      params.set("page", "1");
+      params.set("limit", "60");
 
       const queryStr = params.toString();
       const res = await API.get(
         `/api/products/active${queryStr ? `?${queryStr}` : ""}`
       );
-      setProducts(Array.isArray(res.data) ? res.data : []);
+      // Handle both array (legacy) and paginated { products, total, ... } responses
+      const data = res.data;
+      setProducts(Array.isArray(data) ? data : (data?.products || []));
     } catch (error) {
       console.error("Failed to fetch products:", error);
       const serverMsg = error.response?.data?.message;
@@ -899,21 +904,23 @@ const ProductRange = () => {
                 )}
 
                 {/* Product Grid */}
-                {!loading && products.length > 0 && (
-                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
-                    {products.map((product) => (
-                      <ProductCard
-                        key={product._id}
-                        product={product}
-                        isInPackage={packageState.items.some(
-                          (i) => i.product._id === product._id
-                        )}
-                        onQuickView={setQuickViewProduct}
-                        onTogglePackage={handleTogglePackage}
-                      />
-                    ))}
-                  </div>
-                )}
+                {!loading && products.length > 0 && (() => {
+                  // Use a Set for O(1) isInPackage lookup
+                  const packageIds = new Set(packageState.items.map((i) => i.product._id));
+                  return (
+                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                      {products.map((product) => (
+                        <ProductCard
+                          key={product._id}
+                          product={product}
+                          isInPackage={packageIds.has(product._id)}
+                          onQuickView={setQuickViewProduct}
+                          onTogglePackage={handleTogglePackage}
+                        />
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
