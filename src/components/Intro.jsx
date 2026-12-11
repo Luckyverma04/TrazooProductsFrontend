@@ -8,23 +8,20 @@ const INTRO_DURATION = 3800;
 const INTRO_STORAGE_KEY = "tz_intro_seen";
 
 const Intro = () => {
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    const seen = sessionStorage.getItem(INTRO_STORAGE_KEY);
+    return !seen;
+  });
 
   useEffect(() => {
-    const seen = sessionStorage.getItem(INTRO_STORAGE_KEY);
-
-    if (seen) {
-      setShowIntro(false);
-      return;
+    if (showIntro) {
+      const timer = setTimeout(() => {
+        setShowIntro(false);
+        sessionStorage.setItem(INTRO_STORAGE_KEY, "true");
+      }, INTRO_DURATION);
+      return () => clearTimeout(timer);
     }
-
-    const timer = setTimeout(() => {
-      setShowIntro(false);
-      sessionStorage.setItem(INTRO_STORAGE_KEY, "true");
-    }, INTRO_DURATION);
-
-    return () => clearTimeout(timer);
-  }, []);
+  }, [showIntro]);
 
   const handleSkip = () => {
     setShowIntro(false);

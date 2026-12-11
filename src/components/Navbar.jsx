@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 
 import { navLinks } from "../config/navigation";
 import logoImage from "../assets/branding/logo.webp";
+import storageUtils from "../utils/storageUtils";
 
 const TICKER_ITEMS = [
   {
@@ -27,14 +28,18 @@ const Ticker = () => {
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
+    // Guard against empty or single-item array to prevent infinite loop
+    if (TICKER_ITEMS.length <= 1) return;
+
     const interval = setInterval(() => {
       setActiveIndex((prev) => {
         let next = Math.floor(Math.random() * TICKER_ITEMS.length);
-
-        while (next === prev && TICKER_ITEMS.length > 1) {
+        // Safety: max 10 attempts to avoid theoretical infinite loop
+        let attempts = 0;
+        while (next === prev && attempts < 10) {
           next = Math.floor(Math.random() * TICKER_ITEMS.length);
+          attempts++;
         }
-
         return next;
       });
     }, 5000);
@@ -95,8 +100,19 @@ const Navbar = ({ onMobileNavOpen }) => {
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  const isLoggedIn = !!localStorage.getItem("authToken");
-  const userRole = localStorage.getItem("userRole");
+  const token = storageUtils.getItem("token");
+  const rawUser = storageUtils.getItem("user");
+  const isLoggedIn = !!token;
+  let userRole = "";
+
+  if (rawUser) {
+    try {
+      const user = JSON.parse(rawUser);
+      userRole = String(user.role || "").toLowerCase();
+    } catch (e) {
+      console.error("Error parsing user data:", e);
+    }
+  }
 
   const filteredNavLinks = navLinks.filter((link) => {
     if (link.requiresAuth && !isLoggedIn) return false;
@@ -110,9 +126,7 @@ const Navbar = ({ onMobileNavOpen }) => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("authToken");
-    localStorage.removeItem("userRole");
-    localStorage.removeItem("user");
+    storageUtils.clear();
 
     closeMobileMenu();
     navigate("/auth");

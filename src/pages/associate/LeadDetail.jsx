@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import API from "../../config/api";
 
 const LeadDetail = () => {
@@ -13,14 +13,14 @@ const LeadDetail = () => {
   const [commType, setCommType] = useState("CALL");
   const [commMsg, setCommMsg] = useState("");
 
-  useEffect(() => {
-    fetchLead();
-  }, []);
-
-  const fetchLead = async () => {
+  const fetchLead = useCallback(async () => {
     const res = await API.get(`/api/enquiry/${id}`);
     setLead(res.data.enquiry);
-  };
+  }, [id]);
+
+  useEffect(() => {
+    fetchLead();
+  }, [fetchLead]);
 
   // 🔹 STATUS UPDATE
   const updateStatus = async () => {

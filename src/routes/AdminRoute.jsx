@@ -8,25 +8,28 @@ const AdminRoute = ({ children }) => {
 
   // Check if user is logged in
   if (!rawUser || !token) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/admin/login" replace />;
   }
 
+  let user;
+  let role;
   try {
-    const user = JSON.parse(rawUser);
-    const role = String(user.role || "").toLowerCase();
-
-    // Check if user is admin
-    if (role !== "admin") {
-      return <Navigate to="/" replace />;
-    }
-
-    return children;
+    user = JSON.parse(rawUser);
+    // Normalize role: support both `role` string and `isAdmin` boolean
+    role = String(user.role || (user.isAdmin ? "admin" : "user") || "").toLowerCase();
   } catch (error) {
-    // If JSON parsing fails, redirect to auth
+    // If JSON parsing fails, redirect to admin login
     console.error("Error parsing user data:", error);
     storageUtils.clear();
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/admin/login" replace />;
   }
+
+  // Check if user is admin (case-insensitive)
+  if (role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
 };
 
 export default AdminRoute;

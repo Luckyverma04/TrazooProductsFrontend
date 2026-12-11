@@ -1,4 +1,5 @@
 import { createContext, useState, useEffect } from "react";
+import storageUtils from "../utils/storageUtils";
 
 /**
  * AuthContext - Global authentication state
@@ -12,7 +13,7 @@ import { createContext, useState, useEffect } from "react";
  * 4. Update App.jsx to wrap with AuthProvider
  */
 
-export const AuthContext = createContext();
+const AuthContext = createContext();
 
 // ============================================
 // AUTH PROVIDER COMPONENT
@@ -28,8 +29,8 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const checkAuth = () => {
       try {
-        const token = localStorage.getItem("authToken");
-        const userData = localStorage.getItem("user");
+        const token = storageUtils.getItem("token");
+        const userData = storageUtils.getItem("user");
 
         if (token && userData) {
           setUser(JSON.parse(userData));
@@ -38,9 +39,7 @@ export const AuthProvider = ({ children }) => {
       } catch (error) {
         console.error("Auth check failed:", error);
         // Clear invalid data
-        localStorage.removeItem("authToken");
-        localStorage.removeItem("user");
-        localStorage.removeItem("userRole");
+        storageUtils.clear();
       } finally {
         setIsLoading(false);
       }
@@ -57,10 +56,9 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       setIsLoggedIn(true);
 
-      // Store in localStorage
-      localStorage.setItem("authToken", userData.token);
-      localStorage.setItem("user", JSON.stringify(userData));
-      localStorage.setItem("userRole", userData.role || "user");
+      // Store in localStorage (with sessionStorage fallback)
+      storageUtils.setItem("token", userData.token);
+      storageUtils.setItem("user", JSON.stringify(userData));
 
       return true;
     } catch (error) {
@@ -77,9 +75,7 @@ export const AuthProvider = ({ children }) => {
     setIsLoggedIn(false);
 
     // Clear from localStorage
-    localStorage.removeItem("authToken");
-    localStorage.removeItem("user");
-    localStorage.removeItem("userRole");
+    storageUtils.clear();
   };
 
   // ========================================
@@ -88,7 +84,7 @@ export const AuthProvider = ({ children }) => {
   const updateUser = (userData) => {
     try {
       setUser(userData);
-      localStorage.setItem("user", JSON.stringify(userData));
+      storageUtils.setItem("user", JSON.stringify(userData));
       return true;
     } catch (error) {
       console.error("Update user failed:", error);
@@ -112,5 +108,3 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
   );
 };
-
-export default AuthContext;

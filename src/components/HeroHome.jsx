@@ -2,22 +2,52 @@ import { useEffect, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 
 /* ============================================================
-   IMPORT IMAGES
+   IMPORT IMAGES (Explicit static imports so Vite resolves
+   eager .webp asset URLs cleanly in both dev and prod)
    ============================================================ */
 
-const slideFiles = import.meta.glob("../assets/slides/optimized/*.webp", {
-  eager: true,
-  query: "?url",
-  import: "default",
-});
+import apparel320 from "../assets/slides/optimized/apparel-320.webp";
+import apparel480 from "../assets/slides/optimized/apparel-480.webp";
+import apparel640 from "../assets/slides/optimized/apparel-640.webp";
+import bags320 from "../assets/slides/optimized/bags-320.webp";
+import bags480 from "../assets/slides/optimized/bags-480.webp";
+import bags640 from "../assets/slides/optimized/bags-640.webp";
+import curatedKits320 from "../assets/slides/optimized/curated-kits-320.webp";
+import curatedKits480 from "../assets/slides/optimized/curated-kits-480.webp";
+import curatedKits640 from "../assets/slides/optimized/curated-kits-640.webp";
+import drinkware320 from "../assets/slides/optimized/drinkware-320.webp";
+import drinkware480 from "../assets/slides/optimized/drinkware-480.webp";
+import drinkware640 from "../assets/slides/optimized/drinkware-640.webp";
+import gourmet320 from "../assets/slides/optimized/gourmet-320.webp";
+import gourmet480 from "../assets/slides/optimized/gourmet-480.webp";
+import gourmet640 from "../assets/slides/optimized/gourmet-640.webp";
+import stationery320 from "../assets/slides/optimized/stationery-320.webp";
+import stationery480 from "../assets/slides/optimized/stationery-480.webp";
+import stationery640 from "../assets/slides/optimized/stationery-640.webp";
+import tech320 from "../assets/slides/optimized/tech-320.webp";
+import tech480 from "../assets/slides/optimized/tech-480.webp";
+import tech640 from "../assets/slides/optimized/tech-640.webp";
+import welcomeKits320 from "../assets/slides/optimized/welcome-kits-320.webp";
+import welcomeKits480 from "../assets/slides/optimized/welcome-kits-480.webp";
+import welcomeKits640 from "../assets/slides/optimized/welcome-kits-640.webp";
+
+const SLIDE_ASSETS = {
+  apparel: [apparel320, apparel480, apparel640],
+  bags: [bags320, bags480, bags640],
+  "curated-kits": [curatedKits320, curatedKits480, curatedKits640],
+  drinkware: [drinkware320, drinkware480, drinkware640],
+  gourmet: [gourmet320, gourmet480, gourmet640],
+  stationery: [stationery320, stationery480, stationery640],
+  tech: [tech320, tech480, tech640],
+  "welcome-kits": [welcomeKits320, welcomeKits480, welcomeKits640],
+};
 
 const getOptimizedSlide = (name) => {
-  const get = (width) =>
-    slideFiles[`../assets/slides/optimized/${name}-${width}.webp`];
+  const [url320, url480, url640] = SLIDE_ASSETS[name] || [];
 
   return {
-    src: get(640),
-    srcSet: `${get(320)} 320w, ${get(480)} 480w, ${get(640)} 640w`,
+    src: url640,
+    srcSet: `${url320} 320w, ${url480} 480w, ${url640} 640w`,
   };
 };
 
@@ -518,8 +548,8 @@ export default function HeroHome({ onEnquireClick }) {
                           transition-transform
                           duration-700
                         "
-                        loading={isActive ? "eager" : "lazy"}
-                        fetchPriority={isActive ? "high" : "low"}
+                        loading="eager"
+                        fetchPriority={isActive ? "high" : "auto"}
                         decoding="async"
                         width="260"
                         height="229"

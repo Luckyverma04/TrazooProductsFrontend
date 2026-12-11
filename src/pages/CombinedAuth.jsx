@@ -3,7 +3,9 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import storageUtils from "../utils/storageUtils";
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import { clearEventQueue, IGNORE_FOOTPRINT_KEY, SESSION_KEY, VISITOR_KEY } from "../hooks/useFootprintTracker";
+
+const API = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000" : "");
 
 const CombinedAuth = () => {
   const navigate = useNavigate();
@@ -43,6 +45,32 @@ const CombinedAuth = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Purge footprints and set ignore flag for internal users
+  const handleInternalLogin = async (user) => {
+    const role = user.role?.toLowerCase();
+    if (role === "admin" || role === "associate") {
+      // Set ignore flag
+      localStorage.setItem(IGNORE_FOOTPRINT_KEY, "true");
+      // Clear any queued events
+      clearEventQueue();
+      // Fire non-blocking purge request
+      const sessionId = sessionStorage.getItem(SESSION_KEY);
+      const visitorId = localStorage.getItem(VISITOR_KEY);
+      if (sessionId || visitorId) {
+        try {
+          await fetch(`${API}/api/analytics/footprint/purge-internal`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ sessionId, visitorId }),
+          });
+        } catch {
+          // Non-blocking, ignore errors
+        }
+      }
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -59,6 +87,9 @@ const CombinedAuth = () => {
         // ✅ Use storageUtils instead of localStorage
         storageUtils.setItem("token", token);
         storageUtils.setItem("user", JSON.stringify(user));
+
+        // Handle internal user footprint cleanup
+        await handleInternalLogin(user, token);
 
         if (user.role === "admin") {
           navigate("/admin/dashboard", { replace: true });

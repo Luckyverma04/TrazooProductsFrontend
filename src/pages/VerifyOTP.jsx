@@ -2,8 +2,9 @@ import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { Mail, Shield, AlertCircle } from "lucide-react";
+import storageUtils from "../utils/storageUtils";
 
-const API = import.meta.env.VITE_API_URL;
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const VerifyOTP = () => {
   const navigate = useNavigate();
@@ -46,8 +47,8 @@ const VerifyOTP = () => {
       const { token, user } = res.data;
 
       // 🔐 SAVE AUTH DATA
-      localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify(user));
+      storageUtils.setItem("token", token);
+      storageUtils.setItem("user", JSON.stringify(user));
 
       // 🚀 ROLE BASED REDIRECT
       if (user.role === "admin") {

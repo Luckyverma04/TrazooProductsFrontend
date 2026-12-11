@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Package,
@@ -10,8 +10,12 @@ import {
   ArrowLeft,
   ToggleLeft,
   ToggleRight,
+  Search,
+  Filter,
+  X as XIcon,
 } from "lucide-react";
 import API from "../../config/api";
+import storageUtils from "../../utils/storageUtils";
 
 // ✅ UPDATED: 11 categories to match frontend ProductRange
 const ALLOWED_CATEGORIES = [
@@ -20,6 +24,7 @@ const ALLOWED_CATEGORIES = [
   "Stationery",
   "Bags",
   "Electronics & Tech",
+  "Home & Appliances",
   "Travel",
   "Wellness",
   "Food & Hampers",
@@ -29,6 +34,11 @@ const ALLOWED_CATEGORIES = [
 ];
 
 const BUDGET_OPTIONS = [100, 200, 300, 500, 750, 1000, 1500, 2000];
+const STATUS_OPTIONS = [
+  { value: "", label: "All Status" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+];
 
 const ProductsManager = () => {
   const navigate = useNavigate();
@@ -38,6 +48,12 @@ const ProductsManager = () => {
   const [editingProduct, setEditingProduct] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
+
+  // Search & Filter state
+  const [searchTerm, setSearchTerm] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -53,25 +69,65 @@ const ProductsManager = () => {
 
   useEffect(() => {
     // Check admin authentication
-    const user = JSON.parse(localStorage.getItem("user"));
-    if (!user || user.role !== "admin") {
+    const rawUser = storageUtils.getItem("user");
+    if (!rawUser) {
       navigate("/auth");
       return;
     }
-    fetchProducts();
+    try {
+      const user = JSON.parse(rawUser);
+      if (!user || user.role !== "admin") {
+        navigate("/auth");
+        return;
+      }
+      fetchProducts();
+    } catch (e) {
+      console.error("Error parsing user data:", e);
+      storageUtils.clear();
+      navigate("/auth");
+    }
   }, [navigate]);
 
   const fetchProducts = async () => {
     setLoading(true);
     try {
+      // Use the admin endpoint that returns ALL products (active + inactive)
       const response = await API.get("/api/products");
-      setProducts(response.data || []);
+      // Backend returns array directly for /api/products
+      const productsArray = Array.isArray(response.data) ? response.data : [];
+      setProducts(productsArray);
     } catch (error) {
       console.error("Error fetching products:", error);
       alert("Failed to fetch products");
     } finally {
       setLoading(false);
     }
+  };
+
+  // Filter products on frontend
+  const filteredProducts = useMemo(() => {
+    return products.filter((product) => {
+      const matchesSearch =
+        !searchTerm ||
+        product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        product.category?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        product.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        product.sku?.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesCategory = !categoryFilter || product.category === categoryFilter;
+      const matchesStatus =
+        !statusFilter ||
+        (statusFilter === "active" && product.isActive === true) ||
+        (statusFilter === "inactive" && product.isActive === false);
+
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+  }, [products, searchTerm, categoryFilter, statusFilter]);
+
+  const clearFilters = () => {
+    setSearchTerm("");
+    setCategoryFilter("");
+    setStatusFilter("");
   };
 
   const handleInputChange = (e) => {
@@ -224,7 +280,7 @@ const ProductsManager = () => {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-purple-50 to-pink-50 p-6 lg:p-10 pt-28">
       <div className="max-w-7xl mx-auto">
         {/* HEADER */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
             <button
               onClick={() => navigate("/admin/dashboard")}
@@ -251,25 +307,107 @@ const ProductsManager = () => {
           </button>
         </div>
 
+        {/* SEARCH & FILTERS */}
+        <div className="bg-white rounded-xl shadow-lg p-5 mb-6">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+            {/* Search Bar */}
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search by name, SKU, category, description..."
+                className="w-full pl-10 pr-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none text-sm"
+              />
+            </div>
+
+            {/* Filter Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowFilters(!showFilters)}
+              className="lg:hidden inline-flex items-center gap-2 px-4 py-2.5 border-2 border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+            >
+              <Filter size={18} />
+              Filters
+            </button>
+
+            {/* Advanced Filters */}
+            <div
+              className={`flex flex-wrap items-center gap-3 transition-all duration-300 ${
+                showFilters ? "max-h-96 opacity-100" : "max-h-0 opacity-0 overflow-hidden lg:max-h-96 lg:opacity-100"
+              }`}
+            >
+              <div className="relative">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="w-full pl-10 pr-10 py-2.5 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none text-sm bg-white appearance-none"
+                >
+                  <option value="">All Categories</option>
+                  {ALLOWED_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full pl-10 pr-10 py-2.5 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none text-sm bg-white appearance-none"
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(searchTerm || categoryFilter || statusFilter) && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 transition"
+                >
+                  <XIcon size={16} />
+                  Clear Filters
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* PRODUCT GRID */}
         {loading && !showAddForm ? (
           <div className="flex justify-center items-center py-20">
             <Loader2 className="animate-spin text-purple-600" size={40} />
           </div>
-        ) : products.length === 0 ? (
+        ) : filteredProducts.length === 0 ? (
           <div className="bg-white rounded-xl shadow-lg p-10 text-center">
             <Package className="mx-auto text-gray-300 mb-4" size={64} />
-            <p className="text-gray-500 text-lg">No products found</p>
-            <button
-              onClick={() => setShowAddForm(true)}
-              className="mt-4 bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700"
-            >
-              Add Your First Product
-            </button>
+            <p className="text-gray-500 text-lg">
+              {searchTerm || categoryFilter || statusFilter
+                ? "No products match your filters"
+                : "No products found"}
+            </p>
+            {!searchTerm && !categoryFilter && !statusFilter && (
+              <button
+                onClick={() => setShowAddForm(true)}
+                className="mt-4 bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700"
+              >
+                Add Your First Product
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {products.map((product) => (
+            {filteredProducts.map((product) => (
               <div
                 key={product._id}
                 className={`bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition ${
