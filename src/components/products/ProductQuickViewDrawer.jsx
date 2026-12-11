@@ -21,6 +21,7 @@ import {
   NEGOTIABLE_PRICING_NOTE,
 } from "../../utils/productPricing";
 import ProductImage from "./ProductImage";
+import { useFootprintTracker } from "../../hooks/useFootprintTracker";
 
 const ProductQuickViewDrawer = ({
   product,
@@ -30,6 +31,7 @@ const ProductQuickViewDrawer = ({
   existingPackageItem,
   onAddOrUpdatePackage,
 }) => {
+  const { trackProductView, trackCustomizerOpen } = useFootprintTracker();
   const [methodSelection, setMethodSelection] = useState({
     productId: null,
     method: null,
@@ -37,12 +39,13 @@ const ProductQuickViewDrawer = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    trackProductView(product);
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, product, trackProductView]);
 
   if (!isOpen || !product) return null;
 
@@ -66,6 +69,11 @@ const ProductQuickViewDrawer = ({
   const handleAdd = () => {
     onAddOrUpdatePackage(product, selectedMethod);
     onClose();
+  };
+  
+  const handleMethodSelect = (method) => {
+    setSelectedMethod(method);
+    trackCustomizerOpen(product);
   };
 
   return (
@@ -236,7 +244,7 @@ const ProductQuickViewDrawer = ({
                   <button
                     key={m.method}
                     type="button"
-                    onClick={() => setSelectedMethod(m.method)}
+                    onClick={() => handleMethodSelect(m.method)}
                     className={`flex items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm transition-all ${
                       active
                         ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500"
@@ -255,7 +263,7 @@ const ProductQuickViewDrawer = ({
 
               <button
                 type="button"
-                onClick={() => setSelectedMethod("None")}
+                onClick={() => handleMethodSelect("None")}
                 className={`flex items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm transition-all ${
                   selectedMethod === "None"
                     ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500"

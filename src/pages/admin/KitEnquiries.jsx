@@ -20,6 +20,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import API from "../../config/api";
+import storageUtils from "../../utils/storageUtils";
 
 const KitEnquiries = () => {
   const navigate = useNavigate();
@@ -33,19 +34,37 @@ const KitEnquiries = () => {
 
   useEffect(() => {
     // Check admin authentication
-    const user = JSON.parse(localStorage.getItem("user"));
-    if (!user || user.role !== "admin") {
+    const rawUser = storageUtils.getItem("user");
+    if (!rawUser) {
       navigate("/auth");
       return;
     }
-    fetchEnquiries();
+    try {
+      const user = JSON.parse(rawUser);
+      if (!user || user.role !== "admin") {
+        navigate("/auth");
+        return;
+      }
+      fetchEnquiries();
+    } catch (e) {
+      console.error("Error parsing user data:", e);
+      storageUtils.clear();
+      navigate("/auth");
+    }
   }, [navigate]);
 
   const fetchEnquiries = async () => {
     setLoading(true);
     try {
       const response = await API.get("/api/kit-enquiry");
-      setEnquiries(response.data || []);
+      // Normalize API response - backend returns { success: true, enquiries: [...], pagination: {...} }
+      const data = response.data;
+      const enquiriesArray = Array.isArray(data?.enquiries) 
+        ? data.enquiries 
+        : Array.isArray(data) 
+          ? data 
+          : [];
+      setEnquiries(enquiriesArray);
     } catch (error) {
       console.error("Error fetching enquiries:", error);
       alert("Failed to fetch enquiries");
@@ -80,7 +99,7 @@ const KitEnquiries = () => {
     setSelectedEnquiry(null);
   };
 
-  const filteredEnquiries = enquiries.filter((enquiry) => {
+  const filteredEnquiries = (Array.isArray(enquiries) ? enquiries : []).filter((enquiry) => {
     const matchesSearch =
       enquiry.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       enquiry.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -155,7 +174,7 @@ const KitEnquiries = () => {
           </div>
           <div className="bg-white px-4 py-2 rounded-lg shadow">
             <p className="text-sm text-gray-600">Total Enquiries</p>
-            <p className="text-2xl font-bold text-pink-600">{enquiries.length}</p>
+            <p className="text-2xl font-bold text-pink-600">{(Array.isArray(enquiries) ? enquiries : []).length}</p>
           </div>
         </div>
 
@@ -197,7 +216,7 @@ const KitEnquiries = () => {
           <div className="flex justify-center items-center py-20">
             <Loader2 className="animate-spin text-pink-600" size={40} />
           </div>
-        ) : filteredEnquiries.length === 0 ? (
+        ) : (Array.isArray(filteredEnquiries) ? filteredEnquiries : []).length === 0 ? (
           <div className="bg-white rounded-xl shadow-lg p-10 text-center">
             <ClipboardList className="mx-auto text-gray-300 mb-4" size={64} />
             <p className="text-gray-500 text-lg">
@@ -208,7 +227,7 @@ const KitEnquiries = () => {
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredEnquiries.map((enquiry) => (
+            {(Array.isArray(filteredEnquiries) ? filteredEnquiries : []).map((enquiry) => (
               <div
                 key={enquiry._id}
                 className="bg-white rounded-xl shadow-lg hover:shadow-xl transition overflow-hidden"

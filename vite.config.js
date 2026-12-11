@@ -172,4 +172,99 @@ export default defineConfig({
     react(),
     generateSeoPages(),
   ],
+  build: {
+    // Manual chunk splitting for optimal caching
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // Core React vendor chunk
+          'vendor-react': [
+            'react',
+            'react-dom',
+            'react-router-dom',
+          ],
+          // Three.js & React Three Fiber - heavy 3D chunk
+          'vendor-three': [
+            'three',
+            '@react-three/fiber',
+            '@react-three/drei',
+          ],
+          // Charts library (Recharts)
+          'vendor-charts': [
+            'recharts',
+          ],
+          // Icons - lucide-react is used everywhere
+          'vendor-icons': [
+            'lucide-react',
+          ],
+          // Animation library
+          'vendor-animation': [
+            'framer-motion',
+          ],
+          // HTTP client
+          'vendor-utils': [
+            'axios',
+          ],
+          // Spline viewer (if used)
+          'vendor-spline': [
+            '@splinetool/react-spline',
+          ],
+          // Smooth scrolling
+          'vendor-lenis': [
+            '@studio-freight/lenis',
+          ],
+        },
+        // Better chunk naming for caching
+        chunkFileNames: 'assets/js/[name]-[hash].js',
+        entryFileNames: 'assets/js/[name]-[hash].js',
+        assetFileNames: (assetInfo) => {
+          const info = assetInfo.name.split('.');
+          const ext = info[info.length - 1];
+          if (/\.(png|jpe?g|gif|svg|webp|avif|ico)$/.test(assetInfo.name)) {
+            return `assets/images/[name]-[hash].${ext}`;
+          }
+          if (/\.(css)$/.test(assetInfo.name)) {
+            return `assets/css/[name]-[hash].${ext}`;
+          }
+          if (/\.(woff2?|ttf|eot)$/.test(assetInfo.name)) {
+            return `assets/fonts/[name]-[hash].${ext}`;
+          }
+          return `assets/[name]-[hash].${ext}`;
+        },
+      },
+    },
+    // Ensure CJS dependencies inside mixed packages transform cleanly in Rollup
+    commonjsOptions: {
+      include: [/node_modules/],
+      transformMixedEsModules: true,
+    },
+    // Enable CSS code splitting
+    cssCodeSplit: true,
+    // Disable compressed size reporting for faster builds
+    reportCompressedSize: false,
+    // Increase chunk size warning limit (1MB)
+    chunkSizeWarningLimit: 1000,
+    // Minification options (esbuild is default, fast)
+    minify: 'esbuild',
+    // Source maps for production debugging (optional, disable for smaller builds)
+    sourcemap: false,
+  },
+  // Pre-bundle CJS/ESM React deps so Vite dev serves valid ESM named/default exports
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-router-dom',
+      'lucide-react',
+      'axios',
+      'framer-motion',
+      'three',
+      '@react-three/fiber',
+      '@react-three/drei',
+      'recharts',
+      'use-sync-external-store',
+      'use-sync-external-store/shim',
+      'use-sync-external-store/shim/with-selector',
+    ],
+  },
 });

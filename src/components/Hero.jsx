@@ -1,6 +1,6 @@
 import { useSEO } from "../hooks/useSEO";
 import { seoMetadata } from "../utils/seo";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import heroImage from "../assets/Home.jpeg";
 import Footer from "../components/Footer";
@@ -14,14 +14,9 @@ const shipments = [
 const Solutions = () => {
   useSEO(seoMetadata.solutions);
 
-  const [isVisible, setIsVisible] = useState(false);
+  const [isVisible] = useState(true);
 
   const navigate = useNavigate();
-
-  // ===== VISIBILITY =====
-  useEffect(() => {
-    setIsVisible(true);
-  }, []);
 
   // ===== NAVIGATION =====
   const goToRequirements = () => {

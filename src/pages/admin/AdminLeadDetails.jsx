@@ -160,8 +160,8 @@ const AdminLeadDetails = () => {
 
     setQuickActionLoading(true);
     try {
-      // ✅ FIXED: Use /api/enquiry/:id/status for leads
-      const response = await API.patch(`/api/enquiry/${leadId}/status`, {
+      // ✅ FIXED: Use /api/enquiry/:id/status for leads (backend uses PUT)
+      const response = await API.put(`/api/enquiry/${leadId}/status`, {
         status: newStatus,
       });
 

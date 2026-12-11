@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import API from "../../config/api";
+import storageUtils from "../../utils/storageUtils";
 
 import StepBudget from "./StepBudget";
 import StepProducts from "./StepProducts";
@@ -26,7 +27,7 @@ const GiftKitModal = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (!isOpen) return;
 
-    const token = localStorage.getItem("token");
+    const token = storageUtils.getItem("token");
     if (!token) return;
 
     const fetchUser = async () => {

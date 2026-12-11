@@ -1,4 +1,5 @@
-import { useEffect, lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { FootprintRouteTracker } from "./hooks/useFootprintTracker";
 
 import {
   Routes,
@@ -38,6 +39,10 @@ const VerifyOTP = lazy(() => import("./pages/VerifyOTP"));
 // ============================================
 // ADMIN - LAZY LOADED
 // ============================================
+
+const AdminLogin = lazy(
+  () => import("./pages/admin/AdminLogin")
+);
 
 const AdminDashboard = lazy(
   () => import("./pages/admin/AdminDashboard")
@@ -127,7 +132,7 @@ function ScrollHandler() {
       left: 0,
       behavior: "instant",
     });
-  }, [location.pathname, location.search, location.hash]);
+  }, [location.pathname, location.hash]);
 
   return null;
 }
@@ -164,10 +169,11 @@ function App() {
       }}
     >
       {/* ============================================
-          GLOBAL SCROLL HANDLER
+          GLOBAL SCROLL & VISITOR FOOTPRINT TRACKERS
           ============================================ */}
 
       <ScrollHandler />
+      <FootprintRouteTracker />
 
       {/* ============================================
           LAZY PAGE LOADING
@@ -185,6 +191,11 @@ function App() {
           <Route
             path="/"
             element={<LandingPage />}
+          />
+
+          <Route
+            path="/index.html"
+            element={<Navigate to="/" replace />}
           />
 
           {/* ============================================
@@ -261,10 +272,24 @@ function App() {
               ============================================ */}
 
           <Route
+            path="/admin/login"
+            element={<AdminLogin />}
+          />
+
+          <Route
             path="/admin/dashboard"
             element={
               <AdminRoute>
                 <AdminDashboard />
+              </AdminRoute>
+            }
+          />
+
+          <Route
+            path="/admin/footprints"
+            element={
+              <AdminRoute>
+                <AdminDashboard defaultTab="footprints" />
               </AdminRoute>
             }
           />

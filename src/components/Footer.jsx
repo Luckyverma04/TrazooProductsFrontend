@@ -6,8 +6,9 @@ import {
   Instagram,
   Linkedin,
   Globe,
+  Settings,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import logoImage from "../assets/branding/logo.webp";
 
 // Each footer link opens /products with the matching filter pre-selected
@@ -56,6 +57,12 @@ const SOCIAL_LINKS = [
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
+  const navigate = useNavigate();
+
+  // Admin trigger - subtle gear icon in bottom-right
+  const handleAdminTrigger = () => {
+    navigate("/admin/login");
+  };
 
   return (
     <footer className="w-full bg-[#111111] text-white">
@@ -87,7 +94,7 @@ const Footer = () => {
 
               {/* Social Icons */}
               <div className="flex gap-3">
-                {SOCIAL_LINKS.map(({ href, label, Icon }) => (
+                {SOCIAL_LINKS.map(({ href, label, Icon: ICON_COMPONENT }) => (
                   <a
                     key={label}
                     href={href}
@@ -96,7 +103,7 @@ const Footer = () => {
                     aria-label={label}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-[#2A1E17] text-[#F36F21] transition-[background-color,color] duration-200 hover:bg-[#B84D0D] hover:text-white"
                   >
-                    <Icon
+                    <ICON_COMPONENT
                       size={15}
                       strokeWidth={1.8}
                       aria-hidden="true"
@@ -243,7 +250,7 @@ const Footer = () => {
       {/* ================= FOOTER BAR ================= */}
       <div>
         <div className="mx-auto max-w-[1400px] px-5 py-4 sm:px-6 md:px-8 lg:px-10 xl:px-12">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between relative">
 
             {/* Copyright */}
             <p className="text-[11px] text-white/70">
@@ -288,6 +295,17 @@ const Footer = () => {
                 Terms
               </Link>
             </div>
+
+            {/* ================= ADMIN TRIGGER (Discreet) ================= */}
+            <button
+              type="button"
+              onClick={handleAdminTrigger}
+              aria-label="Admin access"
+              className="absolute bottom-0 right-0 md:static md:ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-white/10 hover:text-white/60 transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-[#111111]"
+              title="Admin Panel"
+            >
+              <Settings size={16} strokeWidth={1.5} />
+            </button>
           </div>
         </div>
       </div>

@@ -10,24 +10,24 @@ const AssociateRoute = ({ children }) => {
     return <Navigate to="/auth" replace />;
   }
 
+  let user;
+  let role;
   try {
-    const user = JSON.parse(rawUser);
-
-    // ✅ normalize role (VERY IMPORTANT)
-    const role = String(user.role || "").toLowerCase();
-
-    // allow any non-admin logged-in user
-    if (role === "admin") {
-      return <Navigate to="/admin/dashboard" replace />;
-    }
-
-    return children;
+    user = JSON.parse(rawUser);
+    role = String(user.role || "").toLowerCase();
   } catch (error) {
     // If JSON parsing fails, redirect to auth
     console.error("Error parsing user data:", error);
     storageUtils.clear();
     return <Navigate to="/auth" replace />;
   }
+
+  // Allow admin and associate roles (admin can access associate pages too)
+  if (role !== "associate" && role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
 };
 
 export default AssociateRoute;

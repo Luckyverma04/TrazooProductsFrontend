@@ -1,40 +1,100 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  lazy,
+  Suspense,
+} from "react";
 import {
   Filter,
   Search,
   X,
   RotateCcw,
   Sparkles,
-  Users,
-  Gift,
-  Award,
-  Mic,
-  Handshake,
-  Coffee,
-  Package,
   Truck,
   ShieldCheck,
   Layers,
   ArrowRight,
-  Building2,
+  ArrowUp,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import API from "../config/api";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
-import FormModal from "../components/FormModal";
 import SEO from "../components/SEO";
 import ProductCard from "../components/products/ProductCard";
-import ProductQuickViewDrawer from "../components/products/ProductQuickViewDrawer";
-import GiftPackageBar from "../components/products/GiftPackageBar";
-import GiftPackageDrawer from "../components/products/GiftPackageDrawer";
-import CustomSourcingBanner from "../components/products/CustomSourcingBanner";
-import PackageEnquiryModal from "../components/products/PackageEnquiryModal";
+import { useFootprintTracker } from "../hooks/useFootprintTracker";
+
+// ============================================
+// LAZY-LOADED HEAVY COMPONENTS
+// Load only when user interacts - not on initial paint
+// ============================================
+
+// 3D Gift Box (already lazy)
+const GiftBox3D = lazy(() => import("../components/products/GiftBox3D"));
+
+// Heavy modals - loaded on demand
+const FormModal = lazy(() => import("../components/FormModal"));
+const ProductQuickViewDrawer = lazy(() => import("../components/products/ProductQuickViewDrawer"));
+const GiftPackageDrawer = lazy(() => import("../components/products/GiftPackageDrawer"));
+const PackageEnquiryModal = lazy(() => import("../components/products/PackageEnquiryModal"));
+
+// Lighter components - can stay eager or lazy
+const GiftPackageBar = lazy(() => import("../components/products/GiftPackageBar"));
+const CustomSourcingBanner = lazy(() => import("../components/products/CustomSourcingBanner"));
+
 import {
   getCustomizationMethods,
   getIndicativeUnitPrice,
   getCustomizationCost,
 } from "../utils/productPricing";
+
+// ============================================
+// SUSPENSE FALLBACKS (Lightweight Skeletons)
+// ============================================
+const ModalSkeleton = () => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div className="bg-white w-full max-w-lg rounded-xl shadow-2xl p-6 animate-pulse">
+      <div className="h-6 w-1/3 bg-gray-200 rounded mb-4" />
+      <div className="h-4 w-full bg-gray-200 rounded mb-2" />
+      <div className="h-4 w-5/6 bg-gray-200 rounded mb-2" />
+      <div className="h-4 w-4/6 bg-gray-200 rounded mb-6" />
+      <div className="h-10 w-full bg-gray-200 rounded" />
+    </div>
+  </div>
+);
+
+const DrawerSkeleton = () => (
+  <div className="fixed inset-0 z-50 flex items-end">
+    <div className="bg-white w-full md:max-w-lg rounded-t-2xl shadow-2xl p-6 animate-pulse max-h-[80vh]">
+      <div className="h-6 w-1/3 bg-gray-200 rounded mb-4" />
+      <div className="space-y-3">
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="h-12 w-full bg-gray-200 rounded" />
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+const BarSkeleton = () => (
+  <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 p-4 animate-pulse shadow-lg">
+    <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div className="flex-1 h-8 bg-gray-200 rounded" />
+      <div className="h-10 w-32 bg-gray-200 rounded" />
+      <div className="h-10 w-32 bg-gray-200 rounded" />
+    </div>
+  </div>
+);
+
+const BannerSkeleton = () => (
+  <div className="my-8 p-6 bg-gradient-to-r from-gray-100 to-gray-200 rounded-xl animate-pulse">
+    <div className="h-6 w-1/4 bg-white rounded mb-2" />
+    <div className="h-4 w-3/4 bg-white rounded" />
+  </div>
+);
 
 const CATEGORIES = [
   "Apparel",
@@ -68,70 +128,6 @@ const OCCASION_OPTIONS = [
   "Institutional",
 ];
 
-// 2x3 Interactive Gifting Occasions Grid for Hero Right Side
-const HERO_OCCASION_CARDS = [
-  {
-    id: "Onboarding",
-    title: "Employee Onboarding",
-    subtitle: "Welcome kits & day-one essentials",
-    occasion: "Onboarding",
-    Icon: Users,
-  },
-  {
-    id: "Diwali",
-    title: "Festive Gifting",
-    subtitle: "Diwali, New Year & dry fruit hampers",
-    occasion: "Diwali",
-    Icon: Gift,
-  },
-  {
-    id: "Rewards",
-    title: "Rewards & Recognition",
-    subtitle: "Milestones, trophies & appliances",
-    occasion: "Rewards",
-    Icon: Award,
-  },
-  {
-    id: "Events",
-    title: "Events & Conferences",
-    subtitle: "Swag bags, apparel & lanyards",
-    occasion: "Events",
-    Icon: Mic,
-  },
-  {
-    id: "Client Gift",
-    title: "Client & Partner Gifting",
-    subtitle: "Executive & luxury hampers",
-    occasion: "Client Gift",
-    Icon: Handshake,
-  },
-  {
-    id: "Institutional",
-    title: "Institutional Gifting",
-    subtitle: "Bulk corporate & academic kits",
-    occasion: "Institutional",
-    Icon: Building2,
-  },
-];
-
-const MOQ_OPTIONS = [
-  { label: "≤25 pcs", value: "25" },
-  { label: "≤50 pcs", value: "50" },
-  { label: "≤100 pcs", value: "100" },
-];
-
-// Sleek Occasion & Spotlight Pill Bar items
-const OCCASION_PILLS = [
-  { id: "all", label: "All Occasions", type: "all", Icon: Sparkles },
-  { id: "Onboarding", label: "Onboarding", type: "occasion", value: "Onboarding", Icon: Users },
-  { id: "Diwali", label: "Festive & Diwali", type: "occasion", value: "Diwali", Icon: Gift },
-  { id: "Rewards", label: "Rewards & Recognition", type: "occasion", value: "Rewards", Icon: Award },
-  { id: "Events", label: "Events & Conferences", type: "occasion", value: "Events", Icon: Mic },
-  { id: "Client Gift", label: "Client & Partner", type: "occasion", value: "Client Gift", Icon: Handshake },
-  { id: "Home & Appliances", label: "Home & Appliances", type: "category", value: "Home & Appliances", Icon: Coffee },
-  { id: "Food & Hampers", label: "Dry Fruits & Hampers", type: "category", value: "Food & Hampers", Icon: Package },
-];
-
 const PACKAGE_STORAGE_KEY = "trazoo_gift_package_v1";
 
 function mapFooterOccasion(raw) {
@@ -156,9 +152,6 @@ const filtersFromParams = (params) => {
       .getAll("budget")
       .filter((b) => BUDGET_OPTIONS.some((opt) => opt.value === b)),
     occasion: Array.from(new Set(rawOccasions)),
-    moq: MOQ_OPTIONS.some((m) => m.value === params.get("moq"))
-      ? params.get("moq")
-      : "",
   };
 };
 
@@ -193,40 +186,12 @@ const CheckboxFilterGroup = ({ title, options, selected, onToggle }) => (
   </div>
 );
 
-const MoqFilterGroup = ({ selected, onSelect }) => (
-  <div className="mb-7">
-    <h4 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3.5">
-      MOQ (Min. Order)
-    </h4>
-    <div className="flex flex-wrap gap-2">
-      {MOQ_OPTIONS.map((opt) => {
-        const active = selected === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => onSelect(active ? "" : opt.value)}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-              active
-                ? "border-[#0F172A] bg-[#0F172A] text-white"
-                : "border-gray-300 bg-white text-gray-700 hover:border-orange-300"
-            }`}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  </div>
-);
-
 /* ================= MOBILE FILTER DRAWER ================= */
 const MobileFilterDrawer = ({
   isOpen,
   onClose,
   filters,
   onToggle,
-  onSelectMoq,
   onClearFilters,
 }) => (
   <>
@@ -238,11 +203,12 @@ const MobileFilterDrawer = ({
     )}
 
     <div
-      className={`fixed inset-x-0 bottom-0 bg-white z-50 md:hidden rounded-t-2xl overflow-y-auto transform transition-transform duration-300 ease-in-out max-h-[88vh] ${
-        isOpen ? "translate-y-0" : "translate-y-full pointer-events-none"
+      aria-hidden={!isOpen}
+      className={`fixed inset-x-0 bottom-0 bg-white z-50 md:hidden rounded-t-2xl flex flex-col max-h-[85vh] shadow-2xl transform transition-transform duration-300 ease-in-out ${
+        isOpen ? "translate-y-0" : "translate-y-full pointer-events-none invisible"
       }`}
     >
-      <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+      <div className="shrink-0 bg-white border-b border-gray-200 rounded-t-2xl p-4 flex items-center justify-between">
         <h3 className="text-lg font-semibold text-gray-900">Filters</h3>
         <button
           type="button"
@@ -254,7 +220,7 @@ const MobileFilterDrawer = ({
         </button>
       </div>
 
-      <div className="p-4 pb-24">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-4">
         <button
           type="button"
           onClick={onClearFilters}
@@ -283,11 +249,9 @@ const MobileFilterDrawer = ({
           selected={filters.occasion}
           onToggle={onToggle("occasion")}
         />
-
-        <MoqFilterGroup selected={filters.moq} onSelect={onSelectMoq} />
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 md:hidden">
+      <div className="shrink-0 bg-white border-t border-gray-200 p-4">
         <button
           type="button"
           onClick={onClose}
@@ -310,7 +274,20 @@ const ProductRange = () => {
   const [debouncedSearch, setDebouncedSearch] = useState(
     () => searchParams.get("q") || ""
   );
-  const [sortBy, setSortBy] = useState("price_asc");
+  const [sortBy, setSortBy] = useState("curated");
+  const [rotationSeed, setRotationSeed] = useState(() => {
+    try {
+      const saved = Number(sessionStorage.getItem("trazoo_catalog_seed_v1"));
+      if (Number.isFinite(saved) && saved > 0) return saved;
+      const fresh = Math.floor(Math.random() * 900000) + 100000;
+      sessionStorage.setItem("trazoo_catalog_seed_v1", String(fresh));
+      return fresh;
+    } catch {
+      return Math.floor(Math.random() * 900000) + 100000;
+    }
+  });
+
+  const { trackAddToPackage } = useFootprintTracker();
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -345,14 +322,46 @@ const ProductRange = () => {
   });
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [showJumpToFilters, setShowJumpToFilters] = useState(false);
 
-  // Persist package state
+  // Track scroll position passively so users can jump back to search/filters anytime
   useEffect(() => {
-    try {
-      localStorage.setItem(PACKAGE_STORAGE_KEY, JSON.stringify(packageState));
-    } catch {
-      // ignore storage quota errors
+    const onScroll = () => {
+      setShowJumpToFilters(window.scrollY > 520);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Lock background scroll only while mobile filter drawer is open
+  useEffect(() => {
+    if (!isFilterDrawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFilterDrawerOpen]);
+
+  // Persist package state (debounced to avoid excessive writes)
+  const persistTimerRef = useRef(null);
+  useEffect(() => {
+    if (persistTimerRef.current) {
+      clearTimeout(persistTimerRef.current);
     }
+    persistTimerRef.current = setTimeout(() => {
+      try {
+        localStorage.setItem(PACKAGE_STORAGE_KEY, JSON.stringify(packageState));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 500);
+    return () => {
+      if (persistTimerRef.current) {
+        clearTimeout(persistTimerRef.current);
+      }
+    };
   }, [packageState]);
 
   // Debounce search query
@@ -385,11 +394,10 @@ const ProductRange = () => {
       if (filters.occasion.length > 0) {
         params.set("occasion", filters.occasion.join(","));
       }
-      if (filters.moq) {
-        params.set("moq", filters.moq);
-      }
-      if (sortBy) {
-        params.set("sort", sortBy);
+      const activeSort = sortBy || "curated";
+      params.set("sort", activeSort);
+      if (activeSort === "curated" || activeSort === "shuffle") {
+        params.set("seed", String(rotationSeed));
       }
 
       const queryStr = params.toString();
@@ -403,7 +411,7 @@ const ProductRange = () => {
       const isNetworkErr = !error.response;
       if (import.meta.env.DEV && isNetworkErr) {
         setFetchError(
-          `Cannot reach local backend (${API.defaults.baseURL}). Make sure backend is running: cd d:\\Project_04\\backend && npm run dev`
+          `Cannot reach backend (${API.defaults.baseURL}). Make sure backend is running.`
         );
       } else {
         setFetchError(
@@ -414,7 +422,7 @@ const ProductRange = () => {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, filters, sortBy]);
+  }, [debouncedSearch, filters, sortBy, rotationSeed]);
 
   useEffect(() => {
     fetchProducts();
@@ -438,7 +446,6 @@ const ProductRange = () => {
     filters.category.length +
     filters.budget.length +
     filters.occasion.length +
-    (filters.moq ? 1 : 0) +
     (debouncedSearch ? 1 : 0);
 
   const toggleFilter = (key) => (value) =>
@@ -450,64 +457,17 @@ const ProductRange = () => {
     }));
 
   const clearFilters = () => {
-    setFilters({ category: [], budget: [], occasion: [], moq: "" });
+    setFilters({ category: [], budget: [], occasion: [] });
     setSearchInput("");
     setDebouncedSearch("");
   };
 
-  // Handle sleek Occasion / Spotlight pill clicks
-  const handleOccasionPillClick = (pill) => {
-    if (pill.type === "all") {
-      setFilters((prev) => ({ ...prev, occasion: [], category: [] }));
-      return;
+  const scrollToFiltersAndTop = () => {
+    if (catalogSectionRef.current) {
+      catalogSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-
-    if (pill.type === "occasion") {
-      const isAlreadyActive =
-        filters.occasion.length === 1 && filters.occasion[0] === pill.value;
-      setFilters((prev) => ({
-        ...prev,
-        occasion: isAlreadyActive ? [] : [pill.value],
-        category: [],
-      }));
-      return;
-    }
-
-    if (pill.type === "category") {
-      const isAlreadyActive =
-        filters.category.length === 1 && filters.category[0] === pill.value;
-      setFilters((prev) => ({
-        ...prev,
-        category: isAlreadyActive ? [] : [pill.value],
-        occasion: [],
-      }));
-    }
-  };
-
-  const isPillActive = (pill) => {
-    if (pill.type === "all") {
-      return filters.occasion.length === 0 && filters.category.length === 0;
-    }
-    if (pill.type === "occasion") {
-      return filters.occasion.includes(pill.value);
-    }
-    if (pill.type === "category") {
-      return filters.category.includes(pill.value);
-    }
-    return false;
-  };
-
-  const handleHeroOccasionClick = (occasion) => {
-    setFilters((prev) => {
-      const isAlreadyActive =
-        prev.occasion.length === 1 && prev.occasion[0] === occasion;
-      return {
-        ...prev,
-        occasion: isAlreadyActive ? [] : [occasion],
-        category: [],
-      };
-    });
-    catalogSectionRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   // Gift Package actions
@@ -522,6 +482,7 @@ const ProductRange = () => {
       }
       const methods = getCustomizationMethods(product);
       const defaultMethod = methods[0]?.method || "None";
+      trackAddToPackage(product);
       return {
         ...prev,
         items: [...prev.items, { product, brandingMethod: defaultMethod }],
@@ -536,12 +497,11 @@ const ProductRange = () => {
         return {
           ...prev,
           items: prev.items.map((i) =>
-            i.product._id === product._id
-              ? { product, brandingMethod }
-              : i
+            i.product._id === product._id ? { product, brandingMethod } : i
           ),
         };
       }
+      trackAddToPackage(product);
       return {
         ...prev,
         items: [...prev.items, { product, brandingMethod }],
@@ -588,25 +548,15 @@ const ProductRange = () => {
 
       <Navbar />
 
-      <main className="bg-[#FFFDF9] pt-16 sm:pt-20 pb-28">
-        <style>{`
-          .occasion-pill-scroll {
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-          }
-          .occasion-pill-scroll::-webkit-scrollbar {
-            display: none;
-          }
-        `}</style>
-
-        {/* ===== SLEEK LUXURY B2B CATALOG HEADER (Navy + Warm Ivory + Burnt Orange) ===== */}
-        <section className="border-b border-[#EDE6DA] bg-gradient-to-b from-[#FAF7F2] to-[#FFFDF9] px-4 md:px-8 py-6 sm:py-8">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-6 lg:gap-10 items-center">
+      <main className="bg-[#FFFDF9] pb-28">
+        {/* ===== CATALOG HEADER ===== */}
+        <section className="border-b border-[#EDE6DA] bg-gradient-to-b from-[#FAF7F2] to-[#FFFDF9] px-4 md:px-8 py-5 sm:py-6">
+          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1.12fr_1fr] gap-5 lg:gap-8 items-center">
             {/* Left: Editorial Copy & Trust Signals */}
             <div>
               <nav
                 aria-label="Breadcrumb"
-                className="flex items-center gap-2 text-xs font-medium text-gray-500 mb-3"
+                className="flex items-center gap-2 text-xs font-medium text-gray-500 mb-2"
               >
                 <Link to="/" className="hover:text-[#0F172A] transition-colors">
                   Home
@@ -615,21 +565,21 @@ const ProductRange = () => {
                 <span className="text-[#0F172A] font-semibold">Products</span>
               </nav>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-serif text-[#0F172A] leading-[1.15] tracking-tight mb-2.5">
+              <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-serif text-[#0F172A] leading-[1.12] tracking-tight mb-2">
                 Corporate Gifting,{" "}
                 <span className="text-[#D95D16] italic font-serif">
                   Curated Around Your Brand.
                 </span>
               </h1>
 
-              <p className="text-sm sm:text-[15px] text-gray-600 leading-relaxed max-w-2xl mb-4">
+              <p className="text-sm sm:text-[15px] text-gray-600 leading-relaxed max-w-xl mb-3">
                 Source from top brands like Borosil, Wonderchef, American
                 Tourister, Lavie, Zebronics &amp; custom OEMs — branded and
                 delivered pan-India.
               </p>
 
-              {/* 3 Minimal Trust Badges */}
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              {/* Trust Badges */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5DEC9] bg-white px-3 py-1 text-xs font-semibold text-[#0F172A]">
                   <Layers size={13} className="text-[#D95D16]" />
                   30,000+ Kits Shipped
@@ -642,69 +592,39 @@ const ProductRange = () => {
                   <Truck size={13} className="text-[#D95D16]" />
                   12,000+ PIN Codes
                 </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+                  <Sparkles size={13} className="text-[#D95D16]" />
+                  Indicative Budget Guide
+                </span>
+              </div>
+
+              {/* Budget Guide Disclaimer right under Trust Badges */}
+              <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-xs text-amber-950 max-w-xl leading-relaxed">
+                <span className="font-bold text-[#D95D16]">Budget Guide Only: </span>
+                Prices shown are rough reference numbers to help estimate your budget — not fixed rates. Final pricing may go lower or higher depending on bulk quantity, brand choice, customization &amp; discussion.
               </div>
             </div>
 
-            {/* Right: Sleek 2x3 Interactive Gifting Occasions Grid */}
+            {/* Right: Interactive 3D gift box */}
             <div>
-              <div className="mb-2.5 flex items-center justify-between">
+              <div className="mb-1.5 flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-widest text-[#0F172A]/70">
-                  Browse by Gifting Occasion
+                  Interactive 3D Brand Studio
                 </span>
-                {filters.occasion.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setFilters((prev) => ({ ...prev, occasion: [] }))
-                    }
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#D95D16] hover:underline"
-                  >
-                    <RotateCcw size={12} />
-                    Show All
-                  </button>
-                )}
+                <span className="text-[11px] font-medium text-gray-500">
+                  Drag to rotate · Scroll to zoom
+                </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                {HERO_OCCASION_CARDS.map((card) => {
-                  const CardIcon = card.Icon;
-                  const active =
-                    filters.occasion.length === 1 &&
-                    filters.occasion[0] === card.occasion;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => handleHeroOccasionClick(card.occasion)}
-                      className={`group flex flex-col sm:flex-row items-start gap-2 sm:gap-3 rounded-xl border p-2.5 sm:p-3 text-left transition-all ${
-                        active
-                          ? "border-[#F36F21] bg-orange-50/80 ring-2 ring-[#F36F21]/80 shadow-sm"
-                          : "border-[#E6DFD3] bg-white hover:border-[#F36F21]/60 hover:bg-[#FAF7F2] hover:shadow-sm"
-                      }`}
-                    >
-                      <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                          active
-                            ? "bg-[#F36F21] text-white"
-                            : "bg-[#FAF7F2] text-[#D95D16] border border-[#EDE6DA] group-hover:bg-[#0F172A] group-hover:text-white group-hover:border-[#0F172A]"
-                        }`}
-                      >
-                        <CardIcon size={17} />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="text-xs sm:text-[13px] font-bold text-[#0F172A] leading-snug">
-                          {card.title}
-                        </h3>
-                        <p className="text-[11px] text-gray-500 leading-snug mt-0.5 line-clamp-2">
-                          {card.subtitle}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <Suspense
+                fallback={
+                  <div className="h-[385px] sm:h-[405px] lg:h-[412px] w-full animate-pulse rounded-2xl border border-[#EDE6DA] bg-[#f1ece2]" />
+                }
+              >
+                <GiftBox3D />
+              </Suspense>
 
-              <div className="mt-3 text-right">
+              <div className="mt-2 text-right">
                 <button
                   type="button"
                   onClick={() => openPackageEnquiry("CUSTOM_SOURCING")}
@@ -723,41 +643,11 @@ const ProductRange = () => {
           </div>
         </section>
 
-        {/* ===== SLEEK OCCASION FILTER STRIP (Replaces Clunky Image Slider) ===== */}
-        <section className="border-b border-gray-200 bg-white/95 sticky top-16 z-20 backdrop-blur-sm">
-          <div className="max-w-7xl mx-auto px-4 md:px-8 py-3">
-            <div className="occasion-pill-scroll flex items-center gap-2 overflow-x-auto">
-              {OCCASION_PILLS.map((pill) => {
-                const active = isPillActive(pill);
-                const PillIcon = pill.Icon;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    onClick={() => handleOccasionPillClick(pill)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all border ${
-                      active
-                        ? "bg-[#0F172A] border-[#0F172A] text-white shadow-sm"
-                        : "bg-[#FAF7F2] border-[#E5DEC9] text-[#0F172A] hover:border-[#F36F21] hover:bg-orange-50"
-                    }`}
-                  >
-                    <PillIcon
-                      size={14}
-                      className={active ? "text-orange-400" : "text-[#D95D16]"}
-                    />
-                    <span>{pill.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
         {/* ===== MAIN CATALOG SECTION ===== */}
-        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-7">
-          <div ref={catalogSectionRef} className="scroll-mt-32">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-5">
+          <div ref={catalogSectionRef} className="scroll-mt-24">
             {/* Search & Sort Toolbar */}
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
               <div>
                 <h2 className="text-xl sm:text-2xl font-serif text-[#0F172A]">
                   Pick products &amp; build your custom kit
@@ -798,9 +688,23 @@ const ProductRange = () => {
                 <select
                   aria-label="Sort products"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (next === "shuffle") {
+                      const nextSeed = Math.floor(Math.random() * 900000) + 100000;
+                      setRotationSeed(nextSeed);
+                      try {
+                        sessionStorage.setItem("trazoo_catalog_seed_v1", String(nextSeed));
+                      } catch {
+                        // ignore storage restrictions
+                      }
+                    }
+                    setSortBy(next);
+                  }}
                   className="min-h-10 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-800 focus:border-[#F36F21] focus:outline-none"
                 >
+                  <option value="curated">Curated Mix (Recommended)</option>
+                  <option value="shuffle">Shuffle Lineup</option>
                   <option value="price_asc">Price: Low to High</option>
                   <option value="price_desc">Price: High to Low</option>
                   <option value="moq_asc">Lowest MOQ First</option>
@@ -809,28 +713,37 @@ const ProductRange = () => {
               </div>
             </div>
 
-            {/* Mobile Filter Button */}
-            <div className="mb-5 md:hidden">
+            {/* Sticky Mobile Filter Button */}
+            <div className="sticky top-[56px] z-20 -mx-4 px-4 py-2.5 mb-5 bg-[#FFFDF9]/95 backdrop-blur-md border-b border-gray-200/80 md:hidden flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsFilterDrawerOpen(true)}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2.5 font-semibold text-gray-900 transition-colors hover:bg-gray-50"
+                className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm transition-colors hover:bg-gray-50"
               >
-                <Filter size={18} />
+                <Filter size={16} className="text-[#D95D16]" />
                 <span>Filters</span>
                 {activeFilterCount > 0 && (
-                  <span className="ml-auto bg-orange-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">
+                  <span className="ml-1 bg-orange-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
                     {activeFilterCount}
                   </span>
                 )}
               </button>
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="min-h-10 shrink-0 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+                >
+                  Reset
+                </button>
+              )}
             </div>
 
             {/* Desktop Sidebar + Product Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-[230px_1fr] gap-8 lg:gap-10">
-              {/* Desktop Sidebar */}
-              <aside className="hidden md:block md:border-r md:border-gray-200 md:pr-6">
-                <div className="sticky top-32">
+            <div className="grid grid-cols-1 md:grid-cols-[235px_1fr] gap-8 lg:gap-10">
+              {/* Desktop Sidebar (Scrollable inside viewport so no bottom-of-page scroll is needed) */}
+              <aside className="hidden md:block md:border-r md:border-gray-200 md:pr-5">
+                <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain pr-2 pb-6">
                   <div className="flex items-center justify-between mb-6">
                     <span className="text-xs font-bold uppercase tracking-widest text-[#0F172A]">
                       Filters
@@ -866,11 +779,6 @@ const ProductRange = () => {
                     options={OCCASION_OPTIONS}
                     selected={filters.occasion}
                     onToggle={toggleFilter("occasion")}
-                  />
-
-                  <MoqFilterGroup
-                    selected={filters.moq}
-                    onSelect={(moq) => setFilters((p) => ({ ...p, moq }))}
                   />
                 </div>
               </aside>
@@ -924,15 +832,6 @@ const ProductRange = () => {
                           {o} <X size={12} />
                         </button>
                       ))}
-                      {filters.moq && (
-                        <button
-                          type="button"
-                          onClick={() => setFilters((p) => ({ ...p, moq: "" }))}
-                          className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 hover:bg-gray-200"
-                        >
-                          MOQ ≤{filters.moq} <X size={12} />
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
@@ -999,7 +898,7 @@ const ProductRange = () => {
                   </div>
                 )}
 
-                {/* Real Product Grid (2 cols mobile, 3-4 cols desktop) */}
+                {/* Product Grid */}
                 {!loading && products.length > 0 && (
                   <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
                     {products.map((product) => (
@@ -1020,9 +919,11 @@ const ProductRange = () => {
           </div>
 
           {/* ===== ANY BRAND / CUSTOM SOURCING CALLOUT ===== */}
-          <CustomSourcingBanner
-            onOpenCustomSourcing={() => openPackageEnquiry("CUSTOM_SOURCING")}
-          />
+          <Suspense fallback={<BannerSkeleton />}>
+            <CustomSourcingBanner
+              onOpenCustomSourcing={() => openPackageEnquiry("CUSTOM_SOURCING")}
+            />
+          </Suspense>
 
           {/* ===== CTA SECTION ===== */}
           <section className="mt-10 text-center py-12">
@@ -1047,15 +948,32 @@ const ProductRange = () => {
         </div>
       </main>
 
+      {/* ===== QUICK JUMP TO FILTERS / TOP ===== */}
+      {showJumpToFilters && (
+        <button
+          type="button"
+          onClick={scrollToFiltersAndTop}
+          aria-label="Jump back to search and filters"
+          className={`fixed right-4 z-20 inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white/95 px-3.5 py-2 text-xs font-semibold text-[#0F172A] shadow-lg backdrop-blur-sm hover:border-[#F36F21] hover:text-[#D95D16] transition-all ${
+            packageState.items.length > 0 ? "bottom-24 sm:bottom-20" : "bottom-6"
+          }`}
+        >
+          <ArrowUp size={14} className="text-[#D95D16]" />
+          <span>Filters / Top</span>
+        </button>
+      )}
+
       {/* ===== STICKY GIFT PACKAGE BAR ===== */}
-      <GiftPackageBar
-        items={packageState.items}
-        kitQuantity={packageState.kitQuantity}
-        estimatedPerKit={estimatedPerKit}
-        estimatedTotal={estimatedTotal}
-        onOpenDrawer={() => setIsPackageDrawerOpen(true)}
-        onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
-      />
+      <Suspense fallback={<BarSkeleton />}>
+        <GiftPackageBar
+          items={packageState.items}
+          kitQuantity={packageState.kitQuantity}
+          estimatedPerKit={estimatedPerKit}
+          estimatedTotal={estimatedTotal}
+          onOpenDrawer={() => setIsPackageDrawerOpen(true)}
+          onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
+        />
+      </Suspense>
 
       <Footer />
 
@@ -1065,58 +983,65 @@ const ProductRange = () => {
         onClose={() => setIsFilterDrawerOpen(false)}
         filters={filters}
         onToggle={toggleFilter}
-        onSelectMoq={(moq) => setFilters((p) => ({ ...p, moq }))}
         onClearFilters={clearFilters}
       />
 
       {/* ===== PRODUCT QUICK-VIEW DRAWER ===== */}
-      <ProductQuickViewDrawer
-        product={quickViewProduct}
-        isOpen={Boolean(quickViewProduct)}
-        onClose={() => setQuickViewProduct(null)}
-        kitQuantity={packageState.kitQuantity}
-        existingPackageItem={
-          quickViewProduct
-            ? packageState.items.find(
-                (i) => i.product._id === quickViewProduct._id
-              )
-            : null
-        }
-        onAddOrUpdatePackage={handleAddOrUpdateFromQuickView}
-      />
+      <Suspense fallback={<DrawerSkeleton />}>
+        <ProductQuickViewDrawer
+          product={quickViewProduct}
+          isOpen={Boolean(quickViewProduct)}
+          onClose={() => setQuickViewProduct(null)}
+          kitQuantity={packageState.kitQuantity}
+          existingPackageItem={
+            quickViewProduct
+              ? packageState.items.find(
+                  (i) => i.product._id === quickViewProduct._id
+                )
+              : null
+          }
+          onAddOrUpdatePackage={handleAddOrUpdateFromQuickView}
+        />
+      </Suspense>
 
       {/* ===== GIFT PACKAGE BUILDER DRAWER ===== */}
-      <GiftPackageDrawer
-        isOpen={isPackageDrawerOpen}
-        onClose={() => setIsPackageDrawerOpen(false)}
-        items={packageState.items}
-        kitQuantity={packageState.kitQuantity}
-        onChangeQuantity={handleChangePackageQuantity}
-        onChangeBranding={handleChangeItemBranding}
-        onRemoveItem={handleRemovePackageItem}
-        onClearPackage={handleClearPackage}
-        onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
-      />
+      <Suspense fallback={<DrawerSkeleton />}>
+        <GiftPackageDrawer
+          isOpen={isPackageDrawerOpen}
+          onClose={() => setIsPackageDrawerOpen(false)}
+          items={packageState.items}
+          kitQuantity={packageState.kitQuantity}
+          onChangeQuantity={handleChangePackageQuantity}
+          onChangeBranding={handleChangeItemBranding}
+          onRemoveItem={handleRemovePackageItem}
+          onClearPackage={handleClearPackage}
+          onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
+        />
+      </Suspense>
 
       {/* ===== PACKAGE / CUSTOM SOURCING ENQUIRY MODAL ===== */}
-      <PackageEnquiryModal
-        isOpen={enquiryModalState.isOpen}
-        onClose={() =>
-          setEnquiryModalState((prev) => ({ ...prev, isOpen: false }))
-        }
-        mode={enquiryModalState.mode}
-        items={packageState.items}
-        kitQuantity={packageState.kitQuantity}
-        estimatedPerKit={estimatedPerKit}
-        estimatedTotal={estimatedTotal}
-        defaultOccasion={filters.occasion[0] || "Onboarding"}
-        onSubmittedSuccess={() => {
-          setPackageState((prev) => ({ ...prev, items: [] }));
-        }}
-      />
+      <Suspense fallback={<ModalSkeleton />}>
+        <PackageEnquiryModal
+          isOpen={enquiryModalState.isOpen}
+          onClose={() =>
+            setEnquiryModalState((prev) => ({ ...prev, isOpen: false }))
+          }
+          mode={enquiryModalState.mode}
+          items={packageState.items}
+          kitQuantity={packageState.kitQuantity}
+          estimatedPerKit={estimatedPerKit}
+          estimatedTotal={estimatedTotal}
+          defaultOccasion={filters.occasion[0] || "Onboarding"}
+          onSubmittedSuccess={() => {
+            setPackageState((prev) => ({ ...prev, items: [] }));
+          }}
+        />
+      </Suspense>
 
       {/* ===== EXISTING GENERAL PROPOSAL MODAL ===== */}
-      <FormModal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
+      <Suspense fallback={<ModalSkeleton />}>
+        <FormModal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
+      </Suspense>
     </>
   );
 };

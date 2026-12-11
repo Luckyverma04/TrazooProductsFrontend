@@ -5,12 +5,12 @@ export const storageUtils = {
   setItem: (key, value) => {
     try {
       localStorage.setItem(key, value);
-    } catch (err) {
-      console.warn(`localStorage blocked for ${key}, using sessionStorage:`, err);
+    } catch (_err) {
+      console.warn(`localStorage blocked for ${key}, using sessionStorage`);
       try {
         sessionStorage.setItem(key, value);
-      } catch (sessionErr) {
-        console.error(`Both storage methods failed for ${key}:`, sessionErr);
+      } catch (_sessionErr) {
+        console.error(`Both storage methods failed for ${key}`);
       }
     }
   },
@@ -20,14 +20,14 @@ export const storageUtils = {
     try {
       const localValue = localStorage.getItem(key);
       if (localValue) return localValue;
-    } catch (err) {
+    } catch (_err) {
       console.warn(`localStorage access blocked for ${key}`);
     }
 
     try {
       const sessionValue = sessionStorage.getItem(key);
       if (sessionValue) return sessionValue;
-    } catch (err) {
+    } catch (_err) {
       console.warn(`sessionStorage access blocked for ${key}`);
     }
 
@@ -38,13 +38,13 @@ export const storageUtils = {
   removeItem: (key) => {
     try {
       localStorage.removeItem(key);
-    } catch (err) {
+    } catch (_err) {
       console.warn(`localStorage removeItem blocked for ${key}`);
     }
 
     try {
       sessionStorage.removeItem(key);
-    } catch (err) {
+    } catch (_err) {
       console.warn(`sessionStorage removeItem blocked for ${key}`);
     }
   },
@@ -53,13 +53,13 @@ export const storageUtils = {
   clear: () => {
     try {
       localStorage.clear();
-    } catch (err) {
+    } catch (_err) {
       console.warn("localStorage clear blocked");
     }
 
     try {
       sessionStorage.clear();
-    } catch (err) {
+    } catch (_err) {
       console.warn("sessionStorage clear blocked");
     }
   },

@@ -9,7 +9,7 @@ export function getProductImageUrl(product) {
     return first;
   }
   if (product?.slug) {
-    return `/images/products/${product.slug}.png`;
+    return `/images/products/${product.slug}.webp`;
   }
   return "";
 }

@@ -41,7 +41,7 @@ const StepProducts = ({ kitData, onNext, onBack }) => {
 
   // Only require categories that have products
   const requiredCategories = Object.entries(products)
-    .filter(([_, items]) => items && items.length > 0)
+    .filter(([_KEY, items]) => items && items.length > 0)
     .map(([key]) => CATEGORY_MAP[key]);
 
   const isReady = requiredCategories.every((cat) => selected[cat]);
@@ -53,7 +53,7 @@ const StepProducts = ({ kitData, onNext, onBack }) => {
   // ✅ FIX: Strip null values before passing to next step
   const handleNext = () => {
     const cleanSelected = Object.fromEntries(
-      Object.entries(selected).filter(([_, value]) => value !== null)
+      Object.entries(selected).filter(([_KEY, value]) => value !== null)
     );
     onNext(cleanSelected);
   };

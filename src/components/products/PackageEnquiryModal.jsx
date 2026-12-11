@@ -16,14 +16,13 @@ const OCCASION_OPTIONS = [
 
 function extractUtmParams() {
   const params = new URLSearchParams(window.location.search);
-  const utm = {
+  return {
     source: params.get("utm_source") || "",
     medium: params.get("utm_medium") || "",
     campaign: params.get("utm_campaign") || "",
     term: params.get("utm_term") || "",
     content: params.get("utm_content") || "",
   };
-  return utm;
 }
 
 const PackageEnquiryModal = ({
@@ -109,7 +108,7 @@ const PackageEnquiryModal = ({
         utm: extractUtmParams(),
       };
 
-      const res = await API.post("/api/enquiries", payload);
+      const res = await API.post("/api/enquiry", payload);
       setServerResult(res.data);
       if (onSubmittedSuccess) {
         onSubmittedSuccess(res.data);
@@ -262,7 +261,7 @@ const PackageEnquiryModal = ({
                   {items.map(({ product, brandingMethod }) => (
                     <li key={product._id} className="flex justify-between gap-2">
                       <span className="truncate font-medium">
-                        • {product.name}
+                        {product.name}
                       </span>
                       <span className="shrink-0 text-gray-500">
                         {brandingMethod || "None"}
