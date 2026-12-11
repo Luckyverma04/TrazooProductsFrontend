@@ -10,7 +10,7 @@ export const API_URL =
 
 const API = axios.create({
   baseURL: API_URL,
-  timeout: 12000,
+  timeout: 30000,
   withCredentials: true,
 });
 
@@ -47,6 +47,48 @@ function getTTL(url) {
   }
   return 0;
 }
+
+// ============================================
+// RETRY INTERCEPTOR (controlled retries for /products/active)
+// ============================================
+API.interceptors.request.use((config) => {
+  // Add retry config for GET /products/active
+  if (config.method === 'get' && config.url?.startsWith('/api/products/active')) {
+    config.retry = config.retry ?? 2;
+    config.retryDelay = config.retryDelay ?? 1000;
+  }
+  return config;
+});
+
+// ============================================
+// RESPONSE INTERCEPTOR WITH RETRY LOGIC
+// ============================================
+API.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config;
+    // Only retry GET /products/active
+    if (
+      config &&
+      config.method === 'get' &&
+      config.url?.startsWith('/api/products/active') &&
+      config.retry &&
+      !config.__retryCount
+    ) {
+      config.__retryCount = 0;
+    }
+
+    if (config && config.__retryCount !== undefined && config.__retryCount < config.retry) {
+      config.__retryCount++;
+      const delay = config.retryDelay * config.__retryCount;
+      console.warn(`🔄 Retry ${config.__retryCount}/${config.retry} for ${config.url} after ${delay}ms`);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return API(config);
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 // ============================================
 // REQUEST INTERCEPTOR

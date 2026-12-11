@@ -1,5 +1,6 @@
 import { Clock, Layers, Sparkles, Check, Plus, Eye } from "lucide-react";
 import ProductImage from "./ProductImage";
+import { memo } from "react";
 import {
   getBestBulkDisplay,
   getCustomizationMethods,
@@ -7,7 +8,7 @@ import {
 } from "../../utils/productPricing";
 import { useFootprintTracker } from "../../hooks/useFootprintTracker";
 
-const ProductCard = ({ product, isInPackage, onQuickView, onTogglePackage }) => {
+const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage }) => {
   const { trackProductClick } = useFootprintTracker();
   const moq = getProductMoq(product);
   const bulkDisplay = getBestBulkDisplay(product);
@@ -128,6 +129,6 @@ const ProductCard = ({ product, isInPackage, onQuickView, onTogglePackage }) => 
       </div>
     </article>
   );
-};
+});
 
 export default ProductCard;
