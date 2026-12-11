@@ -9,17 +9,14 @@ const API = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://local
 
 const CombinedAuth = () => {
   const navigate = useNavigate();
-
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
   });
-
   // ✅ CHECK IF ALREADY LOGGED IN - Redirect to dashboard/home
   useEffect(() => {
     const token = storageUtils.getItem("token");
