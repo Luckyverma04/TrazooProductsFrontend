@@ -1,8 +1,23 @@
+import { useRef, useCallback } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import logoImage from "../assets/branding/logo.webp";
+import API from "../config/api";
 
 const MobileNav = ({ isOpen, onClose, onEnquireClick }) => {
+  // Hooks must be called unconditionally before any early return
+  const prefetchedRef = useRef(new Set());
+  const prefetchProducts = useCallback(() => {
+    if (!prefetchedRef.current.has("/products")) {
+      prefetchedRef.current.add("/products");
+      API.get("/api/products/active", {
+        params: { page: 1, limit: 20, sort: "curated" },
+      }).catch(() => {
+        // Silently fail - prefetch is non-critical
+      });
+    }
+  }, []);
+
   if (!isOpen) return null;
 
   const navLinks = [
@@ -93,6 +108,7 @@ const MobileNav = ({ isOpen, onClose, onEnquireClick }) => {
                 key={link.label}
                 to={link.href}
                 onClick={onClose}
+                onMouseEnter={link.href === "/products" ? prefetchProducts : undefined}
                 className="flex min-h-[48px] w-full items-center border-b border-[#E8E8E8] px-4 py-3 text-[15px] font-semibold text-[#111111] transition-colors hover:text-[#F36F21]"
               >
                 {link.label}

@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 
 import { navLinks } from "../config/navigation";
 import logoImage from "../assets/branding/logo.webp";
 import storageUtils from "../utils/storageUtils";
+import API from "../config/api";
 
 const TICKER_ITEMS = [
   {
@@ -121,6 +122,18 @@ const Navbar = ({ onMobileNavOpen }) => {
     return true;
   });
 
+  // Prefetch products catalog on hover over Product link
+  const prefetchProducts = useCallback(() => {
+    API.get("/api/products/active", {
+      params: { page: 1, limit: 20, sort: "curated" },
+    }).catch(() => {
+      // Silently fail - prefetch is non-critical
+    });
+  }, []);
+
+  // Track which links have been prefetched to avoid duplicate requests
+  const prefetchedRef = useRef(new Set());
+
   const closeMobileMenu = () => {
     setIsMenuOpen(false);
   };
@@ -185,16 +198,25 @@ const Navbar = ({ onMobileNavOpen }) => {
             </Link>
 
             <div className="ml-auto hidden items-center gap-7 lg:flex">
-              {filteredNavLinks.map((link) => (
-                <Link
-                  key={link.name}
-                  to={link.path}
-                  onClick={() => handleNavClick(link.path)}
-                  className="whitespace-nowrap font-manrope text-[15px] font-medium text-[#161616] transition-colors duration-200 hover:text-[#F36F21]"
-                >
-                  {link.name}
-                </Link>
-              ))}
+              {filteredNavLinks.map((link) => {
+                const isProductLink = link.path === "/products";
+                return (
+                  <Link
+                    key={link.name}
+                    to={link.path}
+                    onClick={() => handleNavClick(link.path)}
+                    onMouseEnter={isProductLink ? () => {
+                      if (!prefetchedRef.current.has("/products")) {
+                        prefetchedRef.current.add("/products");
+                        prefetchProducts();
+                      }
+                    } : undefined}
+                    className="whitespace-nowrap font-manrope text-[15px] font-medium text-[#161616] transition-colors duration-200 hover:text-[#F36F21]"
+                  >
+                    {link.name}
+                  </Link>
+                );
+              })}
             </div>
 
             <button
@@ -215,16 +237,25 @@ const Navbar = ({ onMobileNavOpen }) => {
           {isMenuOpen && (
             <div className="border-t border-[#E8E8E8] py-4 lg:hidden">
               <div className="flex flex-col">
-                {filteredNavLinks.map((link) => (
-                  <Link
-                    key={link.name}
-                    to={link.path}
-                    onClick={() => handleNavClick(link.path)}
-                    className="border-b border-[#F0F0F0] px-2 py-3 font-manrope text-[15px] font-medium text-[#161616] transition-colors hover:text-[#F36F21]"
-                  >
-                    {link.name}
-                  </Link>
-                ))}
+                {filteredNavLinks.map((link) => {
+                  const isProductLink = link.path === "/products";
+                  return (
+                    <Link
+                      key={link.name}
+                      to={link.path}
+                      onClick={() => handleNavClick(link.path)}
+                      onMouseEnter={isProductLink ? () => {
+                        if (!prefetchedRef.current.has("/products")) {
+                          prefetchedRef.current.add("/products");
+                          prefetchProducts();
+                        }
+                      } : undefined}
+                      className="border-b border-[#F0F0F0] px-2 py-3 font-manrope text-[15px] font-medium text-[#161616] transition-colors hover:text-[#F36F21]"
+                    >
+                      {link.name}
+                    </Link>
+                  );
+                })}
 
                 {isLoggedIn && (
                   <button

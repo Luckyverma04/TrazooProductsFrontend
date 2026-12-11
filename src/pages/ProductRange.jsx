@@ -26,6 +26,7 @@ import Navbar from "../components/Navbar";
 import SEO from "../components/SEO";
 import ProductCard from "../components/products/ProductCard";
 import { useFootprintTracker } from "../hooks/useFootprintTracker";
+import { SectionSkeleton } from "../components/ui/AppLoader";
 
 // ============================================
 // LAZY-LOADED HEAVY COMPONENTS
@@ -292,6 +293,9 @@ const ProductRange = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   // Quick-view drawer state
   const [quickViewProduct, setQuickViewProduct] = useState(null);
@@ -325,9 +329,17 @@ const ProductRange = () => {
   const [showJumpToFilters, setShowJumpToFilters] = useState(false);
 
   // Track scroll position passively so users can jump back to search/filters anytime
+  // Optimized with requestAnimationFrame to prevent layout thrashing
   useEffect(() => {
+    let ticking = false;
     const onScroll = () => {
-      setShowJumpToFilters(window.scrollY > 520);
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          setShowJumpToFilters(window.scrollY > 520);
+          ticking = false;
+        });
+        ticking = true;
+      }
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -378,8 +390,12 @@ const ProductRange = () => {
   }, [searchParams]);
 
   // Fetch active products from backend with B2B filters
-  const fetchProducts = useCallback(async () => {
-    setLoading(true);
+  const fetchProducts = useCallback(async (pageNum = 1, isLoadMore = false) => {
+    if (!isLoadMore) {
+      setLoading(true);
+    } else {
+      setIsLoadingMore(true);
+    }
     setFetchError("");
 
     try {
@@ -399,17 +415,27 @@ const ProductRange = () => {
       if (activeSort === "curated" || activeSort === "shuffle") {
         params.set("seed", String(rotationSeed));
       }
-      // Pagination params (default page=1, limit=60)
-      params.set("page", "1");
-      params.set("limit", "60");
+      // Pagination params:
+      // - First load (page=1): limit=20
+      // - Subsequent "Load more": limit=10
+      params.set("page", String(pageNum));
+      params.set("limit", String(pageNum === 1 ? 20 : 10));
 
       const queryStr = params.toString();
       const res = await API.get(
         `/api/products/active${queryStr ? `?${queryStr}` : ""}`
       );
-      // Handle both array (legacy) and paginated { products, total, ... } responses
+      // Handle paginated response { products, total, page, limit, totalPages, hasMore }
       const data = res.data;
-      setProducts(Array.isArray(data) ? data : (data?.products || []));
+      const newProducts = data?.products || [];
+
+      if (isLoadMore) {
+        setProducts((prev) => [...prev, ...newProducts]);
+      } else {
+        setProducts(newProducts);
+      }
+      setHasMore(data?.hasMore || false);
+      setPage(pageNum);
     } catch (error) {
       console.error("Failed to fetch products:", error);
       const serverMsg = error.response?.data?.message;
@@ -426,11 +452,13 @@ const ProductRange = () => {
       }
     } finally {
       setLoading(false);
+      setIsLoadingMore(false);
     }
   }, [debouncedSearch, filters, sortBy, rotationSeed]);
 
+  // Reset to page 1 whenever filters, search, or sort changes
   useEffect(() => {
-    fetchProducts();
+    fetchProducts(1, false);
   }, [fetchProducts]);
 
   // Live package pricing calculation
@@ -446,6 +474,12 @@ const ProductRange = () => {
       estimatedTotal: perKit * qty,
     };
   }, [packageState]);
+
+  // Memoized Set for O(1) isInPackage lookup - prevents recreation on every render
+  const packageIds = useMemo(
+    () => new Set(packageState.items.map((i) => i.product._id)),
+    [packageState.items]
+  );
 
   const activeFilterCount =
     filters.category.length +
@@ -475,8 +509,8 @@ const ProductRange = () => {
     }
   };
 
-  // Gift Package actions
-  const handleTogglePackage = (product) => {
+  // Gift Package actions - stable callbacks to prevent ProductCard re-renders
+  const handleTogglePackage = useCallback((product) => {
     setPackageState((prev) => {
       const exists = prev.items.some((i) => i.product._id === product._id);
       if (exists) {
@@ -493,9 +527,9 @@ const ProductRange = () => {
         items: [...prev.items, { product, brandingMethod: defaultMethod }],
       };
     });
-  };
+  }, [trackAddToPackage]);
 
-  const handleAddOrUpdateFromQuickView = (product, brandingMethod) => {
+  const handleAddOrUpdateFromQuickView = useCallback((product, brandingMethod) => {
     setPackageState((prev) => {
       const exists = prev.items.some((i) => i.product._id === product._id);
       if (exists) {
@@ -512,31 +546,31 @@ const ProductRange = () => {
         items: [...prev.items, { product, brandingMethod }],
       };
     });
-  };
+  }, [trackAddToPackage]);
 
-  const handleChangePackageQuantity = (newQty) => {
+  const handleChangePackageQuantity = useCallback((newQty) => {
     setPackageState((prev) => ({ ...prev, kitQuantity: newQty }));
-  };
+  }, []);
 
-  const handleChangeItemBranding = (productId, brandingMethod) => {
+  const handleChangeItemBranding = useCallback((productId, brandingMethod) => {
     setPackageState((prev) => ({
       ...prev,
       items: prev.items.map((i) =>
         i.product._id === productId ? { ...i, brandingMethod } : i
       ),
     }));
-  };
+  }, []);
 
-  const handleRemovePackageItem = (productId) => {
+  const handleRemovePackageItem = useCallback((productId) => {
     setPackageState((prev) => ({
       ...prev,
       items: prev.items.filter((i) => i.product._id !== productId),
     }));
-  };
+  }, []);
 
-  const handleClearPackage = () => {
+  const handleClearPackage = useCallback(() => {
     setPackageState((prev) => ({ ...prev, items: [] }));
-  };
+  }, []);
 
   const openPackageEnquiry = (mode = "GIFT_PACKAGE") => {
     setIsPackageDrawerOpen(false);
@@ -789,17 +823,10 @@ const ProductRange = () => {
               </aside>
 
               {/* Product Grid Column */}
-              <div>
-                {/* Result count & active chips */}
+              <div className="min-w-0">
+                {/* Active filter chips only (no product counter) */}
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-gray-600">
-                    {loading
-                      ? "Loading products..."
-                      : `Showing ${products.length} ${
-                          products.length === 1 ? "product" : "products"
-                        }`}
-                  </p>
-
+                  <div className="hidden" /> {/* placeholder for left side */}
                   {activeFilterCount > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
                       {filters.category.map((c) => (
@@ -814,8 +841,7 @@ const ProductRange = () => {
                       ))}
                       {filters.budget.map((b) => {
                         const label =
-                          BUDGET_OPTIONS.find((opt) => opt.value === b)?.label ||
-                          b;
+                          BUDGET_OPTIONS.find((opt) => opt.value === b)?.label || b;
                         return (
                           <button
                             key={`chip-bud-${b}`}
@@ -855,25 +881,8 @@ const ProductRange = () => {
                   </div>
                 )}
 
-                {/* Loading Skeletons */}
-                {loading && (
-                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
-                    {Array.from({ length: 8 }).map((_, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-2xl border border-gray-200 overflow-hidden bg-white animate-pulse"
-                      >
-                        <div className="aspect-square bg-gray-200" />
-                        <div className="p-4 space-y-2.5">
-                          <div className="h-3 w-1/2 bg-gray-200 rounded" />
-                          <div className="h-4 w-5/6 bg-gray-200 rounded" />
-                          <div className="h-4 w-2/3 bg-gray-200 rounded" />
-                          <div className="h-9 w-full bg-gray-200 rounded-lg mt-3" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {/* Loading Skeletons - Clean, lightweight, preserves grid height */}
+                {loading && <SectionSkeleton count={20} />}
 
                 {/* Empty State */}
                 {!loading && !fetchError && products.length === 0 && (
@@ -904,23 +913,48 @@ const ProductRange = () => {
                 )}
 
                 {/* Product Grid */}
-                {!loading && products.length > 0 && (() => {
-                  // Use a Set for O(1) isInPackage lookup
-                  const packageIds = new Set(packageState.items.map((i) => i.product._id));
-                  return (
-                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
-                      {products.map((product) => (
-                        <ProductCard
-                          key={product._id}
-                          product={product}
-                          isInPackage={packageIds.has(product._id)}
-                          onQuickView={setQuickViewProduct}
-                          onTogglePackage={handleTogglePackage}
-                        />
-                      ))}
-                    </div>
-                  );
-                })()}
+                {!loading && products.length > 0 && (
+                  <div className="w-full grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                    {products.map((product) => (
+                      <ProductCard
+                        key={product._id}
+                        product={product}
+                        isInPackage={packageIds.has(product._id)}
+                        onQuickView={setQuickViewProduct}
+                        onTogglePackage={handleTogglePackage}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Load More Button - respects ~60-product cap via hasMore */}
+                {!loading && products.length > 0 && hasMore && (
+                  <div className="mt-8 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => fetchProducts(page + 1, true)}
+                      disabled={isLoadingMore}
+                      className="min-h-11 w-full max-w-xs inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:border-[#F36F21] focus:outline-none focus:ring-2 focus:ring-[#F36F21] disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isLoadingMore ? (
+                        <>
+                          <svg className="animate-spin h-5 w-5 text-[#F36F21]" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          Loading more...
+                        </>
+                      ) : (
+                        <>
+                          <span>Load more products</span>
+                          <svg className="w-5 h-5 text-[#F36F21]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -38,6 +38,7 @@ const ProductImage = ({
 }) => {
   const src = getProductImageUrl(product);
   const [failedSrc, setFailedSrc] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const showPlaceholder = !src || failedSrc === src;
   const CategoryIcon = CATEGORY_ICONS[product?.category] || Package;
@@ -76,10 +77,12 @@ const ProductImage = ({
     <img
       src={src}
       alt={product?.name || "Corporate gift product"}
+      onLoad={() => setIsLoading(false)}
       onError={() => setFailedSrc(src)}
-      className={className}
+      className={`${className} ${isLoading ? "opacity-0" : "opacity-100"} transition-opacity duration-200`}
       loading={loading}
       decoding="async"
+      style={{ backgroundColor: "#f1ece2" }}
     />
   );
 };

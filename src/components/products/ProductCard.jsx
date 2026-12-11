@@ -1,6 +1,6 @@
 import { Clock, Layers, Sparkles, Check, Plus, Eye } from "lucide-react";
 import ProductImage from "./ProductImage";
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import {
   getBestBulkDisplay,
   getCustomizationMethods,
@@ -21,10 +21,16 @@ const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage }
           .join(" • ") + (methods.length > 2 ? ` +${methods.length - 2}` : "")
       : "Custom Branding";
 
-  const handleOpenQuickView = () => {
+  // Stable callback for quick view - product is captured in closure
+  const handleOpenQuickView = useCallback(() => {
     trackProductClick(product);
     onQuickView(product);
-  };
+  }, [product, trackProductClick, onQuickView]);
+
+  // Stable callback for toggle package - product is captured in closure
+  const handleTogglePackage = useCallback(() => {
+    onTogglePackage(product);
+  }, [product, onTogglePackage]);
 
   return (
     <article className="group flex flex-col border border-gray-200 rounded-2xl overflow-hidden bg-white hover:shadow-lg hover:border-orange-200 transition-all duration-200">
@@ -37,19 +43,19 @@ const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage }
       >
         <ProductImage
           product={product}
-          className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300"
+          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
         />
 
         {/* MOQ Badge */}
-        <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-gray-900/90 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-          <Layers size={11} className="text-orange-400" />
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-gray-900/90 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+          <Layers size={10} className="text-orange-400" />
           Min. {moq} pcs
         </span>
 
         {/* In-Package indicator */}
         {isInPackage && (
-          <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-orange-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow">
-            <Check size={11} />
+          <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+            <Check size={10} />
             In Kit
           </span>
         )}
@@ -79,7 +85,7 @@ const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage }
 
         {/* Indicative bulk price */}
         <div className="mb-2">
-          <p className="text-orange-600 font-bold text-sm sm:text-base">
+          <p className="text-orange-600 font-bold text-sm sm:text-base truncate">
             {bulkDisplay.label}
           </p>
           <p className="text-[11px] text-gray-500">Indicative • Final price negotiable</p>
@@ -106,7 +112,7 @@ const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage }
 
           <button
             type="button"
-            onClick={() => onTogglePackage(product)}
+            onClick={handleTogglePackage}
             className={`min-h-10 w-full inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               isInPackage
                 ? "bg-orange-50 border border-orange-500 text-orange-600 hover:bg-orange-100"
