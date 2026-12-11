@@ -4,13 +4,27 @@ export const NEGOTIABLE_PRICING_NOTE =
 export const WHATSAPP_NUMBER = "917024804838";
 
 export function getProductImageUrl(product) {
-  const first = Array.isArray(product?.images) ? product.images[0] : "";
-  if (first && !first.includes("unsplash.com")) {
-    return first;
+  // Handle missing product or images array
+  if (!product || !Array.isArray(product.images) || product.images.length === 0) {
+    // Fallback to slug-based path if available
+    if (product?.slug) {
+      return `/images/products/${product.slug}.webp`;
+    }
+    return "";
   }
+
+  const first = product.images[0];
+  // Accept any valid non-empty URL (Cloudinary, local, etc.)
+  // Only reject unsplash.com placeholder URLs explicitly
+  if (first && typeof first === "string" && first.trim() && !first.includes("unsplash.com")) {
+    return first.trim();
+  }
+
+  // Fallback to slug-based path
   if (product?.slug) {
     return `/images/products/${product.slug}.webp`;
   }
+
   return "";
 }
 
