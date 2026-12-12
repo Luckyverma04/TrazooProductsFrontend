@@ -1,3 +1,4 @@
+import { preloadCatalogLink } from "../config/catalog";
 import {
   Mail,
   Phone,
@@ -128,6 +129,8 @@ const Footer = () => {
                 {GIFTING_EVENTS.map(({ label, bestFor }) => (
                   <li key={label}>
                     <Link
+                      onMouseEnter={preloadCatalogLink}
+                      onFocus={preloadCatalogLink}
                       to={productsLink("bestFor", bestFor)}
                       onClick={scrollToTop}
                       className="text-[13px] font-medium text-white/80 transition-colors duration-200 hover:text-white"
@@ -154,6 +157,8 @@ const Footer = () => {
                 {PRODUCTS.map(({ label, category }) => (
                   <li key={label}>
                     <Link
+                      onMouseEnter={preloadCatalogLink}
+                      onFocus={preloadCatalogLink}
                       to={productsLink("category", category)}
                       onClick={scrollToTop}
                       className="text-[13px] font-medium text-white/80 transition-colors duration-200 hover:text-white"

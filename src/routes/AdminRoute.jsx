@@ -8,6 +8,7 @@ const AdminRoute = ({ children }) => {
 
   // Check if user is logged in
   if (!rawUser || !token) {
+    storageUtils.clearAuth();
     return <Navigate to="/admin/login" replace />;
   }
 
@@ -20,7 +21,7 @@ const AdminRoute = ({ children }) => {
   } catch (error) {
     // If JSON parsing fails, redirect to admin login
     console.error("Error parsing user data:", error);
-    storageUtils.clear();
+    storageUtils.clearAuth();
     return <Navigate to="/admin/login" replace />;
   }
 

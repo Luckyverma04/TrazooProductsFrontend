@@ -182,7 +182,7 @@ const AdminLoginForm = ({
             type="email"
             value={formData.email}
             onChange={(e) => handleChange("email", e.target.value)}
-            placeholder="admin@trazoo.com"
+            placeholder="name@example.com"
             className="w-full px-4 py-2.5 pl-10 border border-[#DED8D2] rounded-lg bg-white text-[#111111] placeholder-[#9A9691] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF4607] focus:border-transparent transition-all"
             required
             autoComplete="email"

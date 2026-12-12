@@ -20,6 +20,7 @@ import {
   ArrowUp,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { CATEGORIES, BUDGET_OPTIONS, OCCASION_OPTIONS, filtersFromParams, getCatalogSeed, requestCatalog } from "../config/catalog";
 import API from "../config/api";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
@@ -55,31 +56,6 @@ import {
 // ============================================
 // SUSPENSE FALLBACKS (Lightweight Skeletons)
 // ============================================
-const ModalSkeleton = () => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-    <div className="bg-white w-full max-w-lg rounded-xl shadow-2xl p-6 animate-pulse">
-      <div className="h-6 w-1/3 bg-gray-200 rounded mb-4" />
-      <div className="h-4 w-full bg-gray-200 rounded mb-2" />
-      <div className="h-4 w-5/6 bg-gray-200 rounded mb-2" />
-      <div className="h-4 w-4/6 bg-gray-200 rounded mb-6" />
-      <div className="h-10 w-full bg-gray-200 rounded" />
-    </div>
-  </div>
-);
-
-const DrawerSkeleton = () => (
-  <div className="fixed inset-0 z-50 flex items-end">
-    <div className="bg-white w-full md:max-w-lg rounded-t-2xl shadow-2xl p-6 animate-pulse max-h-[80vh]">
-      <div className="h-6 w-1/3 bg-gray-200 rounded mb-4" />
-      <div className="space-y-3">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-12 w-full bg-gray-200 rounded" />
-        ))}
-      </div>
-    </div>
-  </div>
-);
-
 const BarSkeleton = () => (
   <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 p-4 animate-pulse shadow-lg">
     <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
@@ -97,64 +73,7 @@ const BannerSkeleton = () => (
   </div>
 );
 
-const CATEGORIES = [
-  "Apparel",
-  "Drinkware",
-  "Stationery",
-  "Bags",
-  "Electronics & Tech",
-  "Home & Appliances",
-  "Travel",
-  "Wellness",
-  "Food & Hampers",
-  "Awards & Recognition",
-  "Event Merchandise",
-  "Packaging",
-];
-
-const BUDGET_OPTIONS = [
-  { label: "Under ₹500", shortLabel: "Under ₹500", value: "under-500" },
-  { label: "₹500 – ₹1,500", shortLabel: "₹500–₹1,500", value: "500-1500" },
-  { label: "₹1,500 – ₹3,000", shortLabel: "₹1,500–₹3,000", value: "1500-3000" },
-  { label: "₹3,000+", shortLabel: "₹3,000+", value: "3000-plus" },
-];
-
-const OCCASION_OPTIONS = [
-  "Onboarding",
-  "Diwali",
-  "New Year",
-  "Events",
-  "Client Gift",
-  "Rewards",
-  "Institutional",
-];
-
 const PACKAGE_STORAGE_KEY = "trazoo_gift_package_v1";
-
-function mapFooterOccasion(raw) {
-  if (!raw) return null;
-  const lower = raw.toLowerCase();
-  if (lower === "festive") return "Diwali";
-  if (lower === "client gifting") return "Client Gift";
-  return OCCASION_OPTIONS.includes(raw) ? raw : null;
-}
-
-const filtersFromParams = (params) => {
-  const rawOccasions = [
-    ...params.getAll("occasion"),
-    ...params.getAll("bestFor"),
-  ]
-    .map(mapFooterOccasion)
-    .filter(Boolean);
-
-  return {
-    category: params.getAll("category").filter((c) => CATEGORIES.includes(c)),
-    budget: params
-      .getAll("budget")
-      .filter((b) => BUDGET_OPTIONS.some((opt) => opt.value === b)),
-    occasion: Array.from(new Set(rawOccasions)),
-  };
-};
 
 /* ================= FILTER GROUPS ================= */
 const CheckboxFilterGroup = ({ title, options, selected, onToggle }) => (
@@ -276,19 +195,9 @@ const ProductRange = () => {
     () => searchParams.get("q") || ""
   );
   const [sortBy, setSortBy] = useState("curated");
-  const [rotationSeed, setRotationSeed] = useState(() => {
-    try {
-      const saved = Number(sessionStorage.getItem("trazoo_catalog_seed_v1"));
-      if (Number.isFinite(saved) && saved > 0) return saved;
-      const fresh = Math.floor(Math.random() * 900000) + 100000;
-      sessionStorage.setItem("trazoo_catalog_seed_v1", String(fresh));
-      return fresh;
-    } catch {
-      return Math.floor(Math.random() * 900000) + 100000;
-    }
-  });
+  const [rotationSeed, setRotationSeed] = useState(getCatalogSeed);
 
-  const { trackAddToPackage } = useFootprintTracker();
+  const { trackAddToPackage, trackProductClick } = useFootprintTracker();
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -399,32 +308,7 @@ const ProductRange = () => {
     setFetchError("");
 
     try {
-      const params = new URLSearchParams();
-      if (debouncedSearch) params.set("q", debouncedSearch);
-      if (filters.category.length > 0) {
-        params.set("category", filters.category.join(","));
-      }
-      if (filters.budget.length > 0) {
-        params.set("budget", filters.budget.join(","));
-      }
-      if (filters.occasion.length > 0) {
-        params.set("occasion", filters.occasion.join(","));
-      }
-      const activeSort = sortBy || "curated";
-      params.set("sort", activeSort);
-      if (activeSort === "curated" || activeSort === "shuffle") {
-        params.set("seed", String(rotationSeed));
-      }
-      // Pagination params:
-      // - First load (page=1): limit=20
-      // - Subsequent "Load more": limit=10
-      params.set("page", String(pageNum));
-      params.set("limit", String(pageNum === 1 ? 20 : 10));
-
-      const queryStr = params.toString();
-      const res = await API.get(
-        `/api/products/active${queryStr ? `?${queryStr}` : ""}`
-      );
+      const res = await requestCatalog(debouncedSearch, filters, sortBy, rotationSeed, pageNum);
       // Handle paginated response { products, total, page, limit, totalPages, hasMore }
       const data = res.data;
       const newProducts = data?.products || [];
@@ -873,7 +757,7 @@ const ProductRange = () => {
                     <p className="text-sm text-red-700 mb-3">{fetchError}</p>
                     <button
                       type="button"
-                      onClick={fetchProducts}
+                      onClick={() => fetchProducts()}
                       className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
                     >
                       Retry Loading
@@ -920,6 +804,7 @@ const ProductRange = () => {
                         key={product._id}
                         product={product}
                         isInPackage={packageIds.has(product._id)}
+                        onTrackClick={trackProductClick}
                         onQuickView={setQuickViewProduct}
                         onTogglePackage={handleTogglePackage}
                       />
@@ -1005,16 +890,18 @@ const ProductRange = () => {
       )}
 
       {/* ===== STICKY GIFT PACKAGE BAR ===== */}
-      <Suspense fallback={<BarSkeleton />}>
-        <GiftPackageBar
-          items={packageState.items}
-          kitQuantity={packageState.kitQuantity}
-          estimatedPerKit={estimatedPerKit}
-          estimatedTotal={estimatedTotal}
-          onOpenDrawer={() => setIsPackageDrawerOpen(true)}
-          onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
-        />
-      </Suspense>
+      {packageState.items.length > 0 && (
+        <Suspense fallback={<BarSkeleton />}>
+          <GiftPackageBar
+            items={packageState.items}
+            kitQuantity={packageState.kitQuantity}
+            estimatedPerKit={estimatedPerKit}
+            estimatedTotal={estimatedTotal}
+            onOpenDrawer={() => setIsPackageDrawerOpen(true)}
+            onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
+          />
+        </Suspense>
+      )}
 
       <Footer />
 
@@ -1027,62 +914,62 @@ const ProductRange = () => {
         onClearFilters={clearFilters}
       />
 
-      {/* ===== PRODUCT QUICK-VIEW DRAWER ===== */}
-      <Suspense fallback={<DrawerSkeleton />}>
-        <ProductQuickViewDrawer
-          product={quickViewProduct}
-          isOpen={Boolean(quickViewProduct)}
-          onClose={() => setQuickViewProduct(null)}
-          kitQuantity={packageState.kitQuantity}
-          existingPackageItem={
-            quickViewProduct
-              ? packageState.items.find(
-                  (i) => i.product._id === quickViewProduct._id
-                )
-              : null
-          }
-          onAddOrUpdatePackage={handleAddOrUpdateFromQuickView}
-        />
-      </Suspense>
+      {(quickViewProduct || isPackageDrawerOpen || enquiryModalState.isOpen || isFormOpen) && (
+        <Suspense fallback={null}>
+          {quickViewProduct && (
+            <ProductQuickViewDrawer
+              product={quickViewProduct}
+              isOpen={Boolean(quickViewProduct)}
+              onClose={() => setQuickViewProduct(null)}
+              kitQuantity={packageState.kitQuantity}
+              existingPackageItem={
+                quickViewProduct
+                  ? packageState.items.find(
+                      (i) => i.product._id === quickViewProduct._id
+                    )
+                  : null
+              }
+              onAddOrUpdatePackage={handleAddOrUpdateFromQuickView}
+            />
+          )}
 
-      {/* ===== GIFT PACKAGE BUILDER DRAWER ===== */}
-      <Suspense fallback={<DrawerSkeleton />}>
-        <GiftPackageDrawer
-          isOpen={isPackageDrawerOpen}
-          onClose={() => setIsPackageDrawerOpen(false)}
-          items={packageState.items}
-          kitQuantity={packageState.kitQuantity}
-          onChangeQuantity={handleChangePackageQuantity}
-          onChangeBranding={handleChangeItemBranding}
-          onRemoveItem={handleRemovePackageItem}
-          onClearPackage={handleClearPackage}
-          onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
-        />
-      </Suspense>
+          {isPackageDrawerOpen && (
+            <GiftPackageDrawer
+              isOpen={isPackageDrawerOpen}
+              onClose={() => setIsPackageDrawerOpen(false)}
+              items={packageState.items}
+              kitQuantity={packageState.kitQuantity}
+              onChangeQuantity={handleChangePackageQuantity}
+              onChangeBranding={handleChangeItemBranding}
+              onRemoveItem={handleRemovePackageItem}
+              onClearPackage={handleClearPackage}
+              onRequestProposal={() => openPackageEnquiry("GIFT_PACKAGE")}
+            />
+          )}
 
-      {/* ===== PACKAGE / CUSTOM SOURCING ENQUIRY MODAL ===== */}
-      <Suspense fallback={<ModalSkeleton />}>
-        <PackageEnquiryModal
-          isOpen={enquiryModalState.isOpen}
-          onClose={() =>
-            setEnquiryModalState((prev) => ({ ...prev, isOpen: false }))
-          }
-          mode={enquiryModalState.mode}
-          items={packageState.items}
-          kitQuantity={packageState.kitQuantity}
-          estimatedPerKit={estimatedPerKit}
-          estimatedTotal={estimatedTotal}
-          defaultOccasion={filters.occasion[0] || "Onboarding"}
-          onSubmittedSuccess={() => {
-            setPackageState((prev) => ({ ...prev, items: [] }));
-          }}
-        />
-      </Suspense>
+          {enquiryModalState.isOpen && (
+            <PackageEnquiryModal
+              isOpen={enquiryModalState.isOpen}
+              onClose={() =>
+                setEnquiryModalState((prev) => ({ ...prev, isOpen: false }))
+              }
+              mode={enquiryModalState.mode}
+              items={packageState.items}
+              kitQuantity={packageState.kitQuantity}
+              estimatedPerKit={estimatedPerKit}
+              estimatedTotal={estimatedTotal}
+              defaultOccasion={filters.occasion[0] || "Onboarding"}
+              onSubmittedSuccess={() => {
+                setPackageState((prev) => ({ ...prev, items: [] }));
+              }}
+            />
+          )}
 
-      {/* ===== EXISTING GENERAL PROPOSAL MODAL ===== */}
-      <Suspense fallback={<ModalSkeleton />}>
-        <FormModal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
-      </Suspense>
+          {isFormOpen && (
+            <FormModal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
+          )}
+        </Suspense>
+      )}
     </>
   );
 };
