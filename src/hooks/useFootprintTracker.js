@@ -47,24 +47,8 @@ function getReferrer() {
 }
 
 function shouldIgnoreFootprints() {
-  // Check explicit ignore flag
-  if (localStorage.getItem(IGNORE_FOOTPRINT_KEY) === "true") {
-    return true;
-  }
-  // Check if stored user is admin or associate
-  try {
-    const rawUser = storageUtils.getItem("user");
-    if (rawUser) {
-      const user = JSON.parse(rawUser);
-      const role = user.role?.toLowerCase();
-      if (role === "admin" || role === "associate") {
-        return true;
-      }
-    }
-  } catch {
-    // Ignore parse errors
-  }
-  return false;
+  return Boolean(storageUtils.getItem("token") || storageUtils.getItem("user")) ||
+    storageUtils.getItem(IGNORE_FOOTPRINT_KEY) === "true";
 }
 
 function queueEvent(event) {
@@ -157,6 +141,10 @@ export function FootprintRouteTracker() {
     }, FLUSH_INTERVAL);
 
     const handleExitFlush = () => {
+      if (shouldIgnoreFootprints()) {
+        clearEventQueue();
+        return;
+      }
       const currentRoute = activeRouteRef.current;
       if (currentRoute && enterTimeRef.current) {
         const seconds = Math.max(
@@ -204,6 +192,7 @@ export function FootprintRouteTracker() {
 
     // Do not pollute visitor footprints with internal Admin / Associate pages
     if (
+      shouldIgnoreFootprints() ||
       location.pathname.startsWith("/admin") ||
       location.pathname.startsWith("/associate")
     ) {
@@ -258,7 +247,7 @@ export function useFootprintTracker() {
 
   const emitProductEvent = useCallback(
     (eventType, product, metadata = {}) => {
-      if (!product) return;
+      if (!product || shouldIgnoreFootprints()) return;
       queueEvent({
         sessionId: getSessionId(),
         visitorId: getVisitorId(),
@@ -330,8 +319,10 @@ export function useFootprintTracker() {
 }
 
 export function initFootprintTracker() {
-  getSessionId();
-  getVisitorId();
+  if (!shouldIgnoreFootprints()) {
+    getSessionId();
+    getVisitorId();
+  }
   return () => {};
 }
 

@@ -20,16 +20,10 @@ console.log(`🚀 API initialized with: ${API_URL}`);
 // IN-MEMORY CACHE FOR GET REQUESTS (stale-while-revalidate)
 // ============================================
 const cache = new Map();
-const CACHE_TTL = {
-  '/api/products/active': 60000,      // 60 seconds for product catalog
-  '/api/enquiry': 30000,              // 30 seconds for admin enquiries
-  '/api/kit-enquiry': 30000,          // 30 seconds for kit enquiries
-  '/api/proposal-requests': 30000,    // 30 seconds for proposals
-  '/api/admin/dashboard': 30000,      // 30 seconds for dashboard
-  '/api/auth/dashboard/summary': 30000,
-  '/api/auth/all': 30000,
-};
-
+const FRESH_MS = 120_000;
+const STALE_MS = 300_000;
+const refreshing = new Set();
+let generation = 0;
 function getCacheKey(config) {
   const { url, method, params } = config;
   if (method !== 'get') return null;
@@ -38,14 +32,7 @@ function getCacheKey(config) {
 }
 
 function isCacheable(url) {
-  return Object.keys(CACHE_TTL).some(key => url.startsWith(key));
-}
-
-function getTTL(url) {
-  for (const [key, ttl] of Object.entries(CACHE_TTL)) {
-    if (url.startsWith(key)) return ttl;
-  }
-  return 0;
+  return url?.split("?")[0] === "/api/products/active";
 }
 
 // ============================================
@@ -104,8 +91,16 @@ API.interceptors.request.use(
     // Check cache for GET requests
     if (config.method === 'get' && isCacheable(config.url)) {
       const cacheKey = getCacheKey(config);
+      config.catalogGeneration ??= generation;
       const cached = cache.get(cacheKey);
-      if (cached && Date.now() - cached.timestamp < cached.ttl) {
+      const age = cached ? Date.now() - cached.timestamp : Infinity;
+      if (!config.revalidate && age < STALE_MS) {
+        if (age >= FRESH_MS && !refreshing.has(cacheKey)) {
+          refreshing.add(cacheKey);
+          API.get(config.url, { params: config.params, revalidate: true })
+            .catch(() => {}).finally(() => refreshing.delete(cacheKey));
+        }
+        config.fromCatalogCache = true;
         console.log(`📦 Cache HIT: ${config.url}`);
         // Return cached response by attaching to config
         config.adapter = () => Promise.resolve({
@@ -116,9 +111,7 @@ API.interceptors.request.use(
           config,
           request: {},
         });
-      } else if (cached) {
-        // Stale - mark for background refresh
-        config.headers['x-stale-cache'] = 'true';
+
       }
     }
 
@@ -137,53 +130,36 @@ API.interceptors.response.use(
       `✅ Response from: ${response.config.baseURL}${response.config.url}`
     );
 
-    // Cache successful GET responses
+    if (/^\/api\/products(?:\/|$)/.test(response.config.url) && ["post", "put", "patch", "delete"].includes(response.config.method)) {
+      generation++;
+      cache.clear();
+    }
+    // Cache successful catalog GET responses
     if (
       response.config.method === 'get' &&
       isCacheable(response.config.url) &&
+      !response.config.fromCatalogCache && response.config.catalogGeneration === generation &&
       response.status === 200
     ) {
       const cacheKey = getCacheKey(response.config);
-      const ttl = getTTL(response.config.url);
+      if (cache.size >= 100) cache.delete(cache.keys().next().value);
       cache.set(cacheKey, {
         data: response.data,
         timestamp: Date.now(),
-        ttl,
       });
-      console.log(`📦 Cache SET: ${response.config.url} (TTL: ${ttl}ms)`);
+      console.log(`📦 Cache SET: ${response.config.url}`);
     }
 
     return response;
   },
   (error) => {
-    // If we had stale cache, return it on network error
-    if (
-      error.config?.method === 'get' &&
-      isCacheable(error.config?.url) &&
-      error.config?.headers?.['x-stale-cache'] === 'true'
-    ) {
-      const cacheKey = getCacheKey(error.config);
-      const cached = cache.get(cacheKey);
-      if (cached) {
-        console.log(`📦 Cache FALLBACK (stale): ${error.config.url}`);
-        return Promise.resolve({
-          data: cached.data,
-          status: 200,
-          statusText: 'OK (stale)',
-          headers: {},
-          config: error.config,
-          request: {},
-        });
-      }
-    }
-
-    if (error.response?.status === 401) {
-      const url = error.config?.url || "";
-      const isAdminRoute = url.startsWith("/api/admin") || url.startsWith("/api/auth/dashboard") || url.startsWith("/api/auth/all");
-      const redirectTo = isAdminRoute ? "/admin/login" : "/auth";
-      console.warn(`⚠️ Unauthorized - redirecting to ${redirectTo}`);
-      storageUtils.clear();
-      window.location.href = redirectTo;
+    const status = error.response?.status;
+    const token = storageUtils.getItem("token");
+    const adminPage = window.location.pathname.startsWith("/admin/");
+    if ((status === 401 || (status === 403 && adminPage)) &&
+        token && error.config?.headers?.Authorization === `Bearer ${token}`) {
+      storageUtils.clearAuth();
+      window.location.replace(adminPage ? "/admin/login" : "/auth");
     }
 
     return Promise.reject(error);

@@ -49,6 +49,11 @@ export const storageUtils = {
     }
   },
 
+  clearAuth: () => {
+    storageUtils.removeItem("token");
+    storageUtils.removeItem("user");
+  },
+
   // CLEAR: Clear both storage methods
   clear: () => {
     try {

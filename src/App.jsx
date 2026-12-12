@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
+import { loadProductRange } from "./config/catalog";
 import { FootprintRouteTracker } from "./hooks/useFootprintTracker";
 
 import {
@@ -20,7 +21,7 @@ import LandingPage from "./pages/LandingPage";
 // ============================================
 
 const FAQ = lazy(() => import("./pages/FAQ"));
-const Products = lazy(() => import("./pages/ProductRange"));
+const Products = lazy(() => loadProductRange(window.location.search));
 
 // ============================================
 // LEGAL - LAZY LOADED
@@ -35,6 +36,8 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 
 const CombinedAuth = lazy(() => import("./pages/CombinedAuth"));
 const VerifyOTP = lazy(() => import("./pages/VerifyOTP"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 // ============================================
 // ADMIN - LAZY LOADED
@@ -142,10 +145,15 @@ function ScrollHandler() {
 // ============================================
 
 function PageLoader() {
+  const catalog = useLocation().pathname.replace(/\/$/, "") === "/products";
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FFFDF9] text-[#222222] antialiased">
-      <div className="text-sm font-medium">
-        Loading...
+    <div role="status" aria-label={catalog ? "Loading product catalog" : "Loading page"} className="min-h-screen bg-[#FFFDF9] px-6 py-12">
+      <div aria-hidden="true" className="mx-auto max-w-7xl space-y-6 motion-safe:animate-pulse">
+        <div className="h-8 w-1/3 rounded bg-stone-200" />
+        <div className="h-5 w-1/2 rounded bg-stone-100" />
+        {catalog && <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }, (_, index) => <div key={index} className="aspect-square rounded-xl bg-stone-100" />)}
+        </div>}
       </div>
     </div>
   );
@@ -265,6 +273,16 @@ function App() {
           <Route
             path="/verify-otp"
             element={<VerifyOTP />}
+          />
+
+          <Route
+            path="/forgot-password"
+            element={<ForgotPassword />}
+          />
+
+          <Route
+            path="/reset-password/:token"
+            element={<ResetPassword />}
           />
 
           {/* ============================================

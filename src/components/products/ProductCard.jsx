@@ -6,10 +6,8 @@ import {
   getCustomizationMethods,
   getProductMoq,
 } from "../../utils/productPricing";
-import { useFootprintTracker } from "../../hooks/useFootprintTracker";
 
-const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage }) => {
-  const { trackProductClick } = useFootprintTracker();
+const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage, onTrackClick }) => {
   const moq = getProductMoq(product);
   const bulkDisplay = getBestBulkDisplay(product);
   const methods = getCustomizationMethods(product);
@@ -23,9 +21,9 @@ const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage }
 
   // Stable callback for quick view - product is captured in closure
   const handleOpenQuickView = useCallback(() => {
-    trackProductClick(product);
+    onTrackClick(product);
     onQuickView(product);
-  }, [product, trackProductClick, onQuickView]);
+  }, [product, onTrackClick, onQuickView]);
 
   // Stable callback for toggle package - product is captured in closure
   const handleTogglePackage = useCallback(() => {
