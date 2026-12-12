@@ -7,7 +7,7 @@ import {
   getProductMoq,
 } from "../../utils/productPricing";
 
-const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage, onTrackClick }) => {
+const ProductCard = memo(({ product, priority = false, isInPackage, onQuickView, onTogglePackage, onTrackClick }) => {
   const moq = getProductMoq(product);
   const bulkDisplay = getBestBulkDisplay(product);
   const methods = getCustomizationMethods(product);
@@ -40,6 +40,7 @@ const ProductCard = memo(({ product, isInPackage, onQuickView, onTogglePackage, 
         aria-label={`Quick view ${product.name}`}
       >
         <ProductImage
+          loading={priority ? "eager" : "lazy"}
           product={product}
           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
         />

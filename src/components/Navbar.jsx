@@ -1,3 +1,4 @@
+import MobileNav from "./MobileNav";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
@@ -97,7 +98,7 @@ const Ticker = () => {
   );
 };
 
-const Navbar = ({ onMobileNavOpen }) => {
+const Navbar = ({ onEnquireClick }) => {
   const navigate = useNavigate();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -139,9 +140,7 @@ const Navbar = ({ onMobileNavOpen }) => {
 
     setIsMenuOpen(nextState);
 
-    if (nextState && onMobileNavOpen) {
-      onMobileNavOpen();
-    }
+
   };
 
   const handleNavClick = (path) => {
@@ -219,37 +218,8 @@ const Navbar = ({ onMobileNavOpen }) => {
             </button>
           </div>
 
-          {isMenuOpen && (
-            <div className="border-t border-[#E8E8E8] py-4 lg:hidden">
-              <div className="flex flex-col">
-                {filteredNavLinks.map((link) => {
-                  const isProductLink = link.path === "/products";
-                  return (
-                    <Link
-                      key={link.name}
-                      to={link.path}
-                      onClick={() => handleNavClick(link.path)}
-                      onMouseEnter={isProductLink ? preloadCatalogLink : undefined}
-                    onFocus={isProductLink ? preloadCatalogLink : undefined}
-                      className="border-b border-[#F0F0F0] px-2 py-3 font-manrope text-[15px] font-medium text-[#161616] transition-colors hover:text-[#F36F21]"
-                    >
-                      {link.name}
-                    </Link>
-                  );
-                })}
-
-                {isLoggedIn && (
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="mt-3 w-full rounded-[11px] border border-[#E5E5E5] px-4 py-3 text-left font-manrope text-[15px] font-medium text-[#555] hover:border-[#F36F21] hover:text-[#F36F21]"
-                  >
-                    Logout
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+          {isMenuOpen && <MobileNav links={filteredNavLinks} onClose={closeMobileMenu}
+            onNavigate={handleNavClick} onEnquireClick={onEnquireClick} onLogout={isLoggedIn ? handleLogout : null} />}
         </nav>
       </header>
     </>

@@ -1,3 +1,4 @@
+import studioPreview from "../assets/slides/optimized/curated-kits-640.webp";
 import {
   useState,
   useEffect,
@@ -35,7 +36,17 @@ import { SectionSkeleton } from "../components/ui/AppLoader";
 // ============================================
 
 // 3D Gift Box (already lazy)
-const GiftBox3D = lazy(() => import("../components/products/GiftBox3D"));
+function StudioPreview({ caption }) {
+  return (
+    <figure className="relative h-[385px] sm:h-[405px] lg:h-[412px] overflow-hidden rounded-2xl">
+      <img src={studioPreview} alt="Corporate gift kits" className="h-full w-full object-cover" />
+      <figcaption role="status" className="absolute bottom-3 left-3 rounded bg-white px-3 py-2 text-xs">{caption}</figcaption>
+    </figure>
+  );
+}
+const GiftBox3D = lazy(() => import("../components/products/GiftBox3D").catch(() => ({
+  default: () => <StudioPreview caption="Interactive 3D is unavailable." />,
+})));
 
 // Heavy modals - loaded on demand
 const FormModal = lazy(() => import("../components/FormModal"));
@@ -287,14 +298,18 @@ const ProductRange = () => {
 
   // Debounce search query
   useEffect(() => {
+    if (searchInput.trim() === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim());
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
+  const previousParams = useRef(searchParams.toString());
   // Sync URL query params (e.g. footer links)
   useEffect(() => {
+    if (previousParams.current === searchParams.toString()) return;
+    previousParams.current = searchParams.toString();
     setFilters(filtersFromParams(searchParams));
   }, [searchParams]);
 
@@ -541,7 +556,7 @@ const ProductRange = () => {
 
               <Suspense
                 fallback={
-                  <div className="h-[385px] sm:h-[405px] lg:h-[412px] w-full animate-pulse rounded-2xl border border-[#EDE6DA] bg-[#f1ece2]" />
+                  <StudioPreview caption="Preparing interactive preview…" />
                 }
               >
                 <GiftBox3D />
@@ -799,8 +814,9 @@ const ProductRange = () => {
                 {/* Product Grid */}
                 {!loading && products.length > 0 && (
                   <div className="w-full grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
-                    {products.map((product) => (
+                    {products.map((product, index) => (
                       <ProductCard
+                        priority={index < 4}
                         key={product._id}
                         product={product}
                         isInPackage={packageIds.has(product._id)}

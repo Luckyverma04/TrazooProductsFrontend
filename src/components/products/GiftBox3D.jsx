@@ -1,3 +1,4 @@
+import staticPreview from "../../assets/slides/optimized/curated-kits-640.webp";
 import React, {
   Suspense,
   useEffect,
@@ -316,32 +317,41 @@ function paintSurfaceCanvas(target, { mode, text, logoUrl, color }) {
   return undefined;
 }
 
+// Share identical painted surfaces while any decal still uses them.
+const brandTextures = new Map();
+
 function useSurfaceBrandTexture({ mode, text, logoUrl, color, aspect }) {
-  const cw = 1024;
-  const ch = Math.max(220, Math.round(cw / Math.max(0.4, aspect || 1)));
-
-  const surfaceCanvas = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = cw;
-    canvas.height = ch;
-    const ctx = canvas.getContext("2d");
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
-    return { canvas, ctx, texture };
-  }, [cw, ch]);
-
+  const height = Math.max(220, Math.round(1024 / Math.max(0.4, aspect || 1)));
+  const [texture, setTexture] = useState(null);
   useEffect(() => {
-    return paintSurfaceCanvas(surfaceCanvas, { mode, text, logoUrl, color });
-  }, [surfaceCanvas, mode, text, logoUrl, color]);
-
-  useEffect(() => {
+    if (mode === "none") {
+      setTexture(null);
+      return;
+    }
+    const key = JSON.stringify([height, mode, text, logoUrl, color]);
+    let entry = brandTextures.get(key);
+    if (!entry) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = height;
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 8;
+      const cancel = paintSurfaceCanvas({ canvas, ctx: canvas.getContext("2d"), texture: map }, { mode, text, logoUrl, color });
+      entry = { map, cancel, users: 0 };
+      brandTextures.set(key, entry);
+    }
+    entry.users++;
+    setTexture(entry.map);
     return () => {
-      surfaceCanvas.texture.dispose();
+      if (--entry.users === 0) {
+        entry.cancel?.();
+        entry.map.dispose();
+        brandTextures.delete(key);
+      }
     };
-  }, [surfaceCanvas]);
-
-  return surfaceCanvas.texture;
+  }, [height, mode, text, logoUrl, color]);
+  return texture;
 }
 
 function SurfaceBrandDecal({ slot, brand, isSoft = false }) {
@@ -1057,28 +1067,50 @@ function Rig({ product, finish, brand, isExploded }) {
   );
 }
 
+function FirstFrame({ onReady }) {
+  const reported = useRef(false);
+  useFrame(() => {
+    if (!reported.current) {
+      reported.current = true;
+      onReady();
+    }
+  });
+  return null;
+}
+
 class SceneErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { failed: false };
-  }
+  state = { failed: false };
+
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  componentDidCatch(error) {
-    console.error("3D viewer failed:", error);
+
+  fail = () => this.setState({ failed: true });
+  ready = () => clearTimeout(this.timer);
+
+  componentDidMount() {
+    this.timer = setTimeout(this.fail, 12000);
+    this.host.addEventListener("webglcontextlost", this.fail, true);
   }
+
+  componentWillUnmount() {
+    this.ready();
+    this.host.removeEventListener("webglcontextlost", this.fail, true);
+  }
+
   render() {
-    if (this.state.failed) {
-      return (
-        <Html center>
-          <div className="rounded-xl bg-white/95 px-3 py-2 text-center text-xs font-semibold text-[#0F172A] shadow">
-            3D preview couldn&apos;t load. Please refresh the page.
-          </div>
-        </Html>
-      );
-    }
-    return this.props.children;
+    return (
+      <div className="h-full w-full" ref={node => { this.host = node; }}>
+        {this.state.failed ? (
+          <figure className="relative h-full">
+            <img src={staticPreview} alt="Corporate gift kit collection" className="h-full w-full object-cover" />
+            <figcaption role="status" className="absolute bottom-3 left-3 rounded bg-white px-3 py-2 text-xs">
+              Static preview · Interactive 3D is unavailable.
+            </figcaption>
+          </figure>
+        ) : this.props.children(this.ready)}
+      </div>
+    );
   }
 }
 
@@ -1284,8 +1316,9 @@ export default function Product3DViewer({
 
       {/* Main Uncluttered 3D Viewport (harmonized aspect/height with catalog imagery) */}
       <div className="relative aspect-[5/4] max-h-[380px] w-full bg-gradient-to-b from-[#f5efe6] via-[#f1ece2] to-[#e9e0d0] sm:aspect-[4/3] lg:h-[368px]">
+        <SceneErrorBoundary>
+          {onReady => (
         <Canvas dpr={[1, 2]} camera={{ position: [0, 0.5, 4.2], fov: 38 }}>
-          <SceneErrorBoundary>
             <Suspense
               fallback={
                 <Html center>
@@ -1295,6 +1328,7 @@ export default function Product3DViewer({
                 </Html>
               }
             >
+              <FirstFrame onReady={onReady} />
               <ambientLight intensity={0.58} />
               <directionalLight position={[3, 5, 4]} intensity={1.1} />
               <Environment preset="city" />
@@ -1326,8 +1360,9 @@ export default function Product3DViewer({
                 maxPolarAngle={Math.PI / 1.82}
               />
             </Suspense>
-          </SceneErrorBoundary>
         </Canvas>
+          )}
+        </SceneErrorBoundary>
 
         {/* Top-Left Compact Glassy Badge */}
         <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-xl border border-white/70 bg-white/75 px-2.5 py-1.5 shadow-sm backdrop-blur-md">

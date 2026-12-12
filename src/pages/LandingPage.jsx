@@ -13,17 +13,12 @@ import SEO from "../components/SEO";
 // Load these only when the user actually opens them.
 // This keeps their JavaScript out of the initial homepage bundle.
 const FormModal = lazy(() => import("../components/FormModal"));
-const MobileNav = lazy(() => import("../components/MobileNav"));
 
 export default function LandingPage() {
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   const openForm = () => setIsFormOpen(true);
   const closeForm = () => setIsFormOpen(false);
-
-  const openMobileNav = () => setIsMobileNavOpen(true);
-  const closeMobileNav = () => setIsMobileNavOpen(false);
 
   return (
     <div className="min-h-screen bg-[#FFFDF9]">
@@ -39,7 +34,6 @@ export default function LandingPage() {
 
       {/* NAVBAR */}
       <Navbar
-        onMobileNavOpen={openMobileNav}
         onEnquireClick={openForm}
       />
 
@@ -73,17 +67,6 @@ export default function LandingPage() {
           <FormModal
             isOpen={isFormOpen}
             onClose={closeForm}
-          />
-        </Suspense>
-      )}
-
-      {/* MOBILE NAVIGATION - loaded only after the user opens it */}
-      {isMobileNavOpen && (
-        <Suspense fallback={null}>
-          <MobileNav
-            isOpen={isMobileNavOpen}
-            onClose={closeMobileNav}
-            onEnquireClick={openForm}
           />
         </Suspense>
       )}

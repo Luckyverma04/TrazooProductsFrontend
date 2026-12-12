@@ -1,65 +1,38 @@
-import { useRef, useCallback } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import logoImage from "../assets/branding/logo.webp";
-import API from "../config/api";
+import { preloadCatalogLink } from "../config/catalog";
 
-const MobileNav = ({ isOpen, onClose, onEnquireClick }) => {
-  // Hooks must be called unconditionally before any early return
-  const prefetchedRef = useRef(new Set());
-  const prefetchProducts = useCallback(() => {
-    if (!prefetchedRef.current.has("/products")) {
-      prefetchedRef.current.add("/products");
-      API.get("/api/products/active", {
-        params: { page: 1, limit: 20, sort: "curated" },
-      }).catch(() => {
-        // Silently fail - prefetch is non-critical
-      });
-    }
+export default function MobileNav({ links, onClose, onNavigate, onEnquireClick, onLogout }) {
+  const dialog = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const panel = dialog.current;
+    const trigger = document.activeElement;
+    panel.showModal();
+    const original = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onResize = () => { if (desktop.matches) close.current(); };
+    desktop.addEventListener("change", onResize);
+    return () => {
+      desktop.removeEventListener("change", onResize);
+      panel.close();
+      document.body.style.overflow = original;
+      if (trigger?.isConnected) trigger.focus();
+    };
   }, []);
 
-  if (!isOpen) return null;
-
-  const navLinks = [
-    { label: "Why Us", href: "#why" },
-    { label: "About Us", href: "#about" },
-    { label: "How We Work", href: "#process" },
-    { label: "Product", href: "/products" },
-  ];
-
-  const handleNavClick = (href) => {
-    onClose();
-
-    if (href.startsWith("#")) {
-      setTimeout(() => {
-        const element = document.querySelector(href);
-
-        if (element) {
-          element.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        }
-      }, 50);
-    }
-  };
-
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Drawer */}
-      <div
-        className="fixed left-0 top-0 z-50 h-screen w-64 transform overflow-y-auto bg-white shadow-2xl transition-transform duration-300"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Mobile navigation"
-      >
+    <dialog ref={dialog} aria-label="Mobile navigation" onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => {
+        if (event.target !== dialog.current) return;
+        const bounds = dialog.current.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
+      }}
+      className="fixed inset-y-0 left-auto right-0 m-0 h-[100dvh] max-h-none w-80 max-w-[88vw] overflow-y-auto border-l border-white/70 bg-white/90 p-0 shadow-2xl backdrop-blur-xl backdrop:bg-slate-950/40">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E8E8E8] p-6">
           <Link
@@ -93,31 +66,13 @@ const MobileNav = ({ isOpen, onClose, onEnquireClick }) => {
           className="space-y-2 p-6"
           aria-label="Mobile navigation"
         >
-          {navLinks.map((link) =>
-            link.href.startsWith("#") ? (
-              <button
-                key={link.label}
-                type="button"
-                onClick={() => handleNavClick(link.href)}
-                className="block min-h-[48px] w-full border-b border-[#E8E8E8] px-4 py-3 text-left text-[15px] font-semibold text-[#111111] transition-colors hover:text-[#F36F21]"
-              >
-                {link.label}
-              </button>
-            ) : (
-              <Link
-                key={link.label}
-                to={link.href}
-                onClick={onClose}
-                onMouseEnter={link.href === "/products" ? prefetchProducts : undefined}
-                className="flex min-h-[48px] w-full items-center border-b border-[#E8E8E8] px-4 py-3 text-[15px] font-semibold text-[#111111] transition-colors hover:text-[#F36F21]"
-              >
-                {link.label}
-              </Link>
-            )
-          )}
+          {links.map(link => <Link key={link.path} to={link.path} onClick={() => onNavigate(link.path)}
+            onMouseEnter={link.path === "/products" ? preloadCatalogLink : undefined}
+            onFocus={link.path === "/products" ? preloadCatalogLink : undefined}
+            className="block rounded-lg px-3 py-3 font-medium hover:bg-white">{link.name}</Link>)}
+          {onLogout && <button className="px-3 py-3" onClick={onLogout}>Log out</button>}
         </nav>
-
-        {/* CTA Button */}
+        {onEnquireClick && (
         <div className="border-t border-[#E8E8E8] p-6">
           <button
             type="button"
@@ -145,6 +100,7 @@ const MobileNav = ({ isOpen, onClose, onEnquireClick }) => {
           </button>
         </div>
 
+        )}
         {/* Contact Info */}
         <div className="space-y-4 border-t border-[#E8E8E8] p-6">
           {/* Phone */}
@@ -190,9 +146,6 @@ const MobileNav = ({ isOpen, onClose, onEnquireClick }) => {
             contact@trazooglobal.com
           </a>
         </div>
-      </div>
-    </>
+    </dialog>
   );
-};
-
-export default MobileNav;
+}

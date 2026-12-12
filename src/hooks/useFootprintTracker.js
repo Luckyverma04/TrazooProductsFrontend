@@ -1,37 +1,13 @@
 import { useEffect, useCallback, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import API from "../config/api";
-import storageUtils from "../utils/storageUtils";
+import { getSessionId, getVisitorId, shouldIgnoreFootprints, SESSION_KEY, VISITOR_KEY } from "../utils/guestSession";
 
-const SESSION_KEY = "trazoo_session_id";
-const VISITOR_KEY = "trazoo_visitor_id";
 const EVENT_QUEUE_KEY = "trazoo_event_queue";
 const FLUSH_INTERVAL = 5000;
 const MAX_BATCH_SIZE = 20;
 const MAX_QUEUE_SIZE = 100;
 const IGNORE_FOOTPRINT_KEY = "tz_ignore_footprint";
-
-function generateId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
-}
-
-function getSessionId() {
-  let s = sessionStorage.getItem(SESSION_KEY);
-  if (!s) {
-    s = generateId();
-    sessionStorage.setItem(SESSION_KEY, s);
-  }
-  return s;
-}
-
-function getVisitorId() {
-  let v = localStorage.getItem(VISITOR_KEY);
-  if (!v) {
-    v = generateId();
-    localStorage.setItem(VISITOR_KEY, v);
-  }
-  return v;
-}
 
 function getDeviceInfo() {
   return {
@@ -46,11 +22,6 @@ function getReferrer() {
   return document.referrer || "";
 }
 
-function shouldIgnoreFootprints() {
-  return Boolean(storageUtils.getItem("token") || storageUtils.getItem("user")) ||
-    storageUtils.getItem(IGNORE_FOOTPRINT_KEY) === "true";
-}
-
 function queueEvent(event) {
   // Don't queue events if we should ignore footprints
   if (shouldIgnoreFootprints()) {
@@ -58,7 +29,7 @@ function queueEvent(event) {
   }
   try {
     const q = JSON.parse(sessionStorage.getItem(EVENT_QUEUE_KEY) || "[]");
-    q.push(event);
+    q.push({ ...event, occurredAt: new Date().toISOString() });
     if (q.length > MAX_QUEUE_SIZE) {
       q.splice(0, q.length - MAX_QUEUE_SIZE);
     }
@@ -134,6 +105,7 @@ export function FootprintRouteTracker() {
   const location = useLocation();
   const activeRouteRef = useRef(null);
   const enterTimeRef = useRef(null);
+  const activeSessionRef = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -146,7 +118,7 @@ export function FootprintRouteTracker() {
         return;
       }
       const currentRoute = activeRouteRef.current;
-      if (currentRoute && enterTimeRef.current) {
+      if (currentRoute && enterTimeRef.current && activeSessionRef.current === getSessionId()) {
         const seconds = Math.max(
           0,
           Math.round((Date.now() - enterTimeRef.current) / 1000)
@@ -193,6 +165,7 @@ export function FootprintRouteTracker() {
     // Do not pollute visitor footprints with internal Admin / Associate pages
     if (
       shouldIgnoreFootprints() ||
+      location.pathname.startsWith("/reset-password") ||
       location.pathname.startsWith("/admin") ||
       location.pathname.startsWith("/associate")
     ) {
@@ -204,6 +177,7 @@ export function FootprintRouteTracker() {
     const sessionId = getSessionId();
     const visitorId = getVisitorId();
     const enterTime = Date.now();
+    activeSessionRef.current = sessionId;
     activeRouteRef.current = route;
     enterTimeRef.current = enterTime;
 
@@ -219,6 +193,7 @@ export function FootprintRouteTracker() {
     });
 
     return () => {
+      if (getSessionId() !== sessionId) return;
       const elapsed = Math.max(0, Math.round((Date.now() - enterTime) / 1000));
       queueEvent({
         sessionId,
