@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import GuestJourneys from "./GuestJourneys";
+import { memo, useState, useMemo } from "react";
 import {
   Clock,
   MousePointerClick,
@@ -27,21 +28,14 @@ import {
   Legend,
 } from "recharts";
 
+const eventLabel = value => String(value || "").toLowerCase().replaceAll("_", " ").replace(/^./, char => char.toUpperCase());
+
 const PRODUCT_TABS = [
   { id: "viewed", label: "Top Viewed", countKey: "views", Icon: Eye },
   { id: "clicked", label: "Top Clicked", countKey: "clicks", Icon: MousePointerClick },
   { id: "customized", label: "Top Customized", countKey: "opens", Icon: SlidersHorizontal },
   { id: "addedToPackage", label: "Added to Package", countKey: "adds", Icon: ShoppingBag },
 ];
-
-const EVENT_BADGE_STYLES = {
-  PAGE_VIEW: "bg-slate-100 text-slate-700",
-  PAGE_EXIT: "bg-slate-100 text-slate-500",
-  PRODUCT_VIEW: "bg-blue-50 text-blue-700 border-blue-200",
-  PRODUCT_CLICK: "bg-amber-50 text-amber-800 border-amber-200",
-  CUSTOMIZER_OPEN: "bg-purple-50 text-purple-700 border-purple-200",
-  ADD_TO_PACKAGE: "bg-emerald-50 text-emerald-700 border-emerald-200",
-};
 
 function formatDuration(seconds) {
   const s = Math.max(0, Math.round(Number(seconds) || 0));
@@ -72,11 +66,11 @@ function formatDay(key) {
 }
 
 function shortRouteLabel(route = "") {
-  if (!route) return "/";
-  return route.length > 26 ? `${route.slice(0, 24)}...` : route;
+  const parts = String(route).split(/[?#]/)[0].split("/").filter(Boolean);
+  return parts.map(part => part.replace(/[-_]/g, " ").replace(/^./, c => c.toUpperCase())).join(" › ") || "Home";
 }
 
-export default function FootprintsTab({ data, loading, range, onRangeChange }) {
+function FootprintsTab({ updatedAt, data, loading, range, onRangeChange }) {
   const [activeProductTab, setActiveProductTab] = useState("viewed");
 
   const overview = useMemo(() => data?.overview || {}, [data]);
@@ -84,7 +78,6 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
   const avgTimePerPage = useMemo(() => overview.avgTimePerPage || [], [overview]);
   const eventTypeBreakdown = useMemo(() => data?.eventTypeBreakdown || [], [data]);
   const topProducts = data?.topProducts || {};
-  const recentSessions = data?.recentSessions || [];
   const charts = useMemo(() => data?.charts || {}, [data]);
 
   // Merge eventsOverTime and sessionsOverTime by date for clean comparison chart
@@ -135,7 +128,7 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
             Visitor &amp; Product Footprints
           </h2>
           <p className="text-sm text-gray-500">
-            Page dwell time, top visited routes, product engagement, and visitor session journeys.
+            Page visits, time spent and product interactions.{updatedAt && ` Updated ${formatDateTime(updatedAt)}.`}
           </p>
         </div>
 
@@ -235,12 +228,13 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
                     textAnchor="end"
                     height={50}
                   />
-                  <YAxis tick={{ fontSize: 11, fill: "#4B5563" }} />
+                  <YAxis label={{ value: "Seconds", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
                   <Tooltip
                     formatter={(val) => [`${formatDuration(val)}`, "Avg Dwell Time"]}
-                    labelFormatter={(_, payload) => payload?.[0]?.payload?.route || ""}
+                    labelFormatter={(_, payload) => shortRouteLabel(payload?.[0]?.payload?.route)}
                   />
-                  <Bar dataKey="avgTimeSeconds" fill="#DF4607" radius={[6, 6, 0, 0]} />
+                  <Legend />
+                  <Bar name="Average time (seconds)" dataKey="avgTimeSeconds" fill="#DF4607" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -272,8 +266,8 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
                     textAnchor="end"
                     height={50}
                   />
-                  <YAxis tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <Tooltip labelFormatter={(_, payload) => payload?.[0]?.payload?.route || ""} />
+                  <YAxis label={{ value: "Count", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
+                  <Tooltip labelFormatter={(_, payload) => shortRouteLabel(payload?.[0]?.payload?.route)} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="views" name="Page Views" fill="#0F172A" radius={[6, 6, 0, 0]} />
                   <Bar dataKey="uniqueSessions" name="Sessions" fill="#F59E0B" radius={[6, 6, 0, 0]} />
@@ -302,7 +296,7 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
                   <XAxis dataKey="date" tickFormatter={formatDay} tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <YAxis tick={{ fontSize: 11, fill: "#4B5563" }} />
+                  <YAxis label={{ value: "Count", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
                   <Tooltip labelFormatter={formatDay} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Line
@@ -347,13 +341,15 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
                   <XAxis
                     dataKey="eventType"
+                    tickFormatter={eventLabel}
                     tick={{ fontSize: 10, fill: "#4B5563" }}
                     angle={-15}
                     textAnchor="end"
                     height={50}
                   />
-                  <YAxis tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <Tooltip />
+                  <YAxis label={{ value: "Events", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
+                  <Tooltip labelFormatter={eventLabel} />
+                  <Legend />
                   <Bar dataKey="count" name="Events" fill="#2563EB" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -386,7 +382,7 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
                   {pageMetrics.slice(0, 12).map((row) => (
                     <tr key={row.route} className="hover:bg-gray-50">
                       <td className="py-2.5 pr-3 font-mono text-xs text-gray-800 break-all">
-                        {row.route}
+                        {shortRouteLabel(row.route)}
                       </td>
                       <td className="py-2.5 px-2 text-right font-semibold text-gray-900">
                         {row.views}
@@ -475,207 +471,7 @@ export default function FootprintsTab({ data, loading, range, onRangeChange }) {
         </div>
       </div>
 
-      <SessionTimeline sessions={recentSessions} />
-    </div>
-  );
-}
-
-const ACTION_LABELS = {
-  PRODUCT_VIEW: "Viewed product",
-  PRODUCT_CLICK: "Clicked product",
-  CUSTOMIZER_OPEN: "Opened customizer",
-  ADD_TO_PACKAGE: "Added to package",
-};
-
-function sessionSeconds(session) {
-  return (
-    session.totalTimeSeconds ||
-    (session.pagesVisited || []).reduce((sum, p) => sum + (Number(p.timeSpentSeconds) || 0), 0)
-  );
-}
-
-function sessionActions(session) {
-  return [...new Set((session.productsTouched || []).flatMap((p) => p.interactionTypes || []))];
-}
-
-function SessionTimeline({ sessions }) {
-  const [openId, setOpenId] = useState(null);
-  const [query, setQuery] = useState("");
-  const [minSeconds, setMinSeconds] = useState(0);
-  const [action, setAction] = useState("");
-
-  const q = query.trim().toLowerCase();
-  const visible = sessions.filter((s) => {
-    const actions = sessionActions(s);
-    if (sessionSeconds(s) < minSeconds) return false;
-    if (action === "NONE" && actions.length > 0) return false;
-    if (action && action !== "NONE" && !actions.includes(action)) return false;
-    if (!q) return true;
-    return [
-      s.sessionId,
-      s.visitorId,
-      ...(s.pagesVisited || []).flatMap((p) => [p.route, p.pagePath]),
-      ...(s.productsTouched || []).map((p) => p.productName),
-      ...actions.flatMap((a) => [a, ACTION_LABELS[a]]),
-    ].some((text) => String(text || "").toLowerCase().includes(q));
-  });
-
-  const totalSeconds = visible.reduce((sum, s) => sum + sessionSeconds(s), 0);
-  const filtering = Boolean(q || minSeconds || action);
-  const clear = () => {
-    setQuery("");
-    setMinSeconds(0);
-    setAction("");
-  };
-  const field = "rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs focus:border-[#DF4607] focus:outline-none";
-
-  return (
-    <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-      <h3 className="text-base font-bold text-gray-900 mb-1">Recent Visitor Session Timelines</h3>
-      <p className="text-xs text-gray-500 mb-3">
-        Filters apply to the latest {sessions.length} sessions loaded for this date range.
-      </p>
-
-      <div className="flex flex-col sm:flex-row gap-2 mb-3">
-        <label className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="search"
-            aria-label="Search sessions"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Session ID, visitor ID, page, product or action"
-            className={`${field} w-full pl-8`}
-          />
-        </label>
-        <select aria-label="Minimum time spent" value={minSeconds} onChange={(e) => setMinSeconds(Number(e.target.value))} className={field}>
-          <option value={0}>All Durations</option>
-          <option value={15}>15s+</option>
-          <option value={30}>30s+</option>
-          <option value={60}>1m+</option>
-        </select>
-        <select aria-label="Activity" value={action} onChange={(e) => setAction(e.target.value)} className={field}>
-          <option value="">All Activity</option>
-          {Object.entries(ACTION_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-          <option value="NONE">Browsing only</option>
-        </select>
-      </div>
-
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
-        <span><strong className="text-gray-900">{visible.length}</strong> of {sessions.length} sessions</span>
-        <span>Total time: <strong className="text-gray-900">{formatDuration(totalSeconds)}</strong></span>
-        <span>Avg: <strong className="text-gray-900">{formatDuration(totalSeconds / (visible.length || 1))}</strong></span>
-        {filtering && (
-          <button type="button" onClick={clear} className="font-semibold text-[#DF4607] hover:underline">
-            Clear filters
-          </button>
-        )}
-      </div>
-
-      {visible.length === 0 ? (
-        <p className="text-sm text-gray-500 py-8 text-center">
-          {sessions.length === 0 ? "No visitor sessions captured yet." : "No sessions match these filters."}
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {visible.map((session) => {
-            const isOpen = openId === session.sessionId;
-            const pages = session.pagesVisited || [];
-            const products = session.productsTouched || [];
-            const actions = sessionActions(session);
-            const what = actions.length ? actions.map((a) => ACTION_LABELS[a] || a).join(", ") : "Browsed only";
-            const lastPage = pages[pages.length - 1]?.route;
-
-            return (
-              <div key={session.sessionId} className="border border-gray-200 rounded-xl overflow-hidden">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenId(isOpen ? null : session.sessionId)}
-                  className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 text-left bg-gray-50/70 hover:bg-gray-100/70 transition"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-900">
-                      {formatDateTime(session.updatedAt || session.createdAt)} · {what}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1 truncate">
-                      {pages.length} page entries, {products.length} product(s)
-                      {lastPage ? `, last page ${lastPage}` : ""}
-                    </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
-                      <span className="font-mono">Session {String(session.sessionId).slice(0, 14)}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Monitor size={11} />
-                        {session.device?.viewport || "Unknown viewport"}
-                      </span>
-                      {session.referrer && <span className="break-all">Ref: {session.referrer}</span>}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-orange-50 px-2.5 py-1 text-xs font-semibold text-[#DF4607]">
-                      <Clock size={12} />
-                      {formatDuration(sessionSeconds(session))}
-                    </span>
-                    {isOpen ? <ChevronUp size={16} className="text-gray-500" /> : <ChevronDown size={16} className="text-gray-500" />}
-                  </div>
-                </button>
-
-                {isOpen && (
-                  <div className="p-4 bg-white border-t border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-xs font-bold text-gray-500 mb-2">Route Journey</p>
-                      {pages.length === 0 ? (
-                        <p className="text-xs text-gray-400">No route events</p>
-                      ) : (
-                        <ol className="space-y-2 border-l-2 border-orange-200 pl-3">
-                          {pages.map((p, idx) => (
-                            <li key={`${p.route}-${idx}`} className="text-xs">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono font-semibold text-gray-800 break-all">{p.route}</span>
-                                <span className="shrink-0 text-gray-500">{formatDuration(p.timeSpentSeconds)}</span>
-                              </div>
-                              {p.enteredAt && <p className="text-[11px] text-gray-400">{formatDateTime(p.enteredAt)}</p>}
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-gray-500 mb-2">Products Touched</p>
-                      {products.length === 0 ? (
-                        <p className="text-xs text-gray-400">No product interactions in this session</p>
-                      ) : (
-                        <ul className="space-y-2">
-                          {products.map((prod, idx) => (
-                            <li key={`${prod.productId || prod.productName}-${idx}`} className="rounded-lg border border-gray-200 p-2.5 text-xs">
-                              <div className="flex items-center justify-between gap-2 mb-1">
-                                <span className="font-semibold text-gray-900">{prod.productName || "Product"}</span>
-                                <span className="text-[11px] text-gray-500">{prod.interactionCount || 1}x</span>
-                              </div>
-                              <div className="flex flex-wrap gap-1">
-                                {(prod.interactionTypes || []).map((type) => (
-                                  <span
-                                    key={type}
-                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${EVENT_BADGE_STYLES[type] || "bg-gray-100 text-gray-700 border-gray-200"}`}
-                                  >
-                                    {ACTION_LABELS[type] || type}
-                                  </span>
-                                ))}
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <GuestJourneys key={range} range={range} updatedAt={updatedAt} />
     </div>
   );
 }
@@ -687,3 +483,5 @@ function EmptyChartState({ label }) {
     </div>
   );
 }
+
+export default memo(FootprintsTab);

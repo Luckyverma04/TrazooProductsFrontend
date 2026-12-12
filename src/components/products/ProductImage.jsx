@@ -79,8 +79,9 @@ const ProductImage = ({
       alt={product?.name || "Corporate gift product"}
       onLoad={() => setIsLoading(false)}
       onError={() => setFailedSrc(src)}
-      className={`${className} ${isLoading ? "opacity-0" : "opacity-100"} transition-opacity duration-200`}
+      className={`${className} ${isLoading ? "opacity-0" : "opacity-100"} motion-safe:transition-opacity motion-safe:duration-150`}
       loading={loading}
+      fetchPriority={loading === "eager" ? "high" : "auto"}
       decoding="async"
       style={{ backgroundColor: "#f1ece2" }}
     />

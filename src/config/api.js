@@ -1,3 +1,4 @@
+import { getSessionId, getVisitorId } from "../utils/guestSession";
 import axios from "axios";
 import storageUtils from "../utils/storageUtils";
 
@@ -86,6 +87,11 @@ API.interceptors.request.use(
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    if (!token && config.method === "post" && ["/api/enquiry", "/api/kit-enquiry", "/api/kit-enquiry/customization", "/api/proposal-requests"].includes(config.url)) {
+      const sessionId = getSessionId();
+      if (sessionId) config.data = { ...config.data, guestSession: { sessionId, visitorId: getVisitorId() } };
     }
 
     // Check cache for GET requests

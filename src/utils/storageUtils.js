@@ -3,6 +3,10 @@
 export const storageUtils = {
   // SET: Try localStorage, fallback to sessionStorage
   setItem: (key, value) => {
+    if (key === "token" && value) {
+      storageUtils.removeItem("trazoo_session_id");
+      storageUtils.removeItem("trazoo_event_queue");
+    }
     try {
       localStorage.setItem(key, value);
     } catch (_err) {
