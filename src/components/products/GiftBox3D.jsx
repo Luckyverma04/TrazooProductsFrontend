@@ -13,6 +13,7 @@ import {
   RoundedBox,
   ContactShadows,
   Environment,
+  Lightformer,
   Html,
 } from "@react-three/drei";
 import {
@@ -1002,7 +1003,7 @@ function CameraFramingController({ product, isExploded, resetNonce, controlsRef 
   return null;
 }
 
-function Rig({ product, finish, brand, isExploded }) {
+function Rig({ product, finish, brand, isExploded, interacting }) {
   const spinRef = useRef();
   const productRef = useRef();
   const boxRef = useRef();
@@ -1013,7 +1014,7 @@ function Rig({ product, finish, brand, isExploded }) {
     progress.current += (target - progress.current) * Math.min(1, delta * 6);
     const p = progress.current;
 
-    if (spinRef.current) {
+    if (spinRef.current && !interacting.current) {
       spinRef.current.rotation.y += delta * 0.42;
     }
     if (productRef.current) {
@@ -1078,40 +1079,80 @@ function FirstFrame({ onReady }) {
 }
 
 class SceneErrorBoundary extends React.Component {
-  state = { failed: false };
+  state = { failed: false, notice: "", generation: 0 };
+  host = React.createRef();
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  fail = () => this.setState({ failed: true });
-  ready = () => clearTimeout(this.timer);
+  componentDidCatch(error) {
+    clearTimeout(this.timer);
+    console.error("3D canvas failed", error);
+  }
+
+  watch = () => {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.setState({ notice: "Waiting for the first 3D frame." }), 12000);
+  };
+
+  ready = () => {
+    clearTimeout(this.timer);
+    if (this.state.notice) this.setState({ notice: "" });
+  };
+
+  lost = event => {
+    event.preventDefault();
+    clearTimeout(this.timer);
+    this.setState({ notice: "Waiting for graphics to reconnect." });
+  };
+
+  retry = () => {
+    this.setState(prev => ({ generation: prev.generation + 1, failed: false, notice: "" }), this.watch);
+  };
 
   componentDidMount() {
-    this.timer = setTimeout(this.fail, 12000);
-    this.host.addEventListener("webglcontextlost", this.fail, true);
+    this.watch();
+    this.host.current.addEventListener("webglcontextlost", this.lost, true);
+    this.host.current.addEventListener("webglcontextrestored", this.retry, true);
   }
 
   componentWillUnmount() {
-    this.ready();
-    this.host.removeEventListener("webglcontextlost", this.fail, true);
+    clearTimeout(this.timer);
+    this.host.current.removeEventListener("webglcontextlost", this.lost, true);
+    this.host.current.removeEventListener("webglcontextrestored", this.retry, true);
   }
 
   render() {
+    const { failed, notice, generation } = this.state;
     return (
-      <div className="h-full w-full" ref={node => { this.host = node; }}>
-        {this.state.failed ? (
-          <figure className="relative h-full">
+      <div className="relative h-full w-full" ref={this.host}>
+        {!failed && <React.Fragment key={generation}>{this.props.children(this.ready)}</React.Fragment>}
+        {(failed || notice) && (
+          <figure className="absolute inset-0">
             <img src={staticPreview} alt="Corporate gift kit collection" className="h-full w-full object-cover" />
-            <figcaption role="status" className="absolute bottom-3 left-3 rounded bg-white px-3 py-2 text-xs">
-              Static preview · Interactive 3D is unavailable.
+            <figcaption role="status" className="absolute inset-x-4 top-1/2 rounded bg-white px-3 py-2 text-center text-xs">
+              {failed ? "Could not start the 3D canvas." : notice}
+              <button type="button" className="ml-2 font-semibold underline" onClick={this.retry}>Retry</button>
             </figcaption>
           </figure>
-        ) : this.props.children(this.ready)}
+        )}
       </div>
     );
   }
 }
+
+// Local softboxes keep reflective finishes lit without an external HDR download.
+const StudioLighting = React.memo(function StudioLighting() {
+  return (
+    <Environment resolution={128} frames={1}>
+      <color attach="background" args={["#bfc6cf"]} />
+      <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[5, 3, 1]} />
+      <Lightformer intensity={4} position={[-4, 1, 1]} rotation-y={Math.PI / 2} scale={[2, 5, 1]} />
+      <Lightformer intensity={2} position={[4, 1, -1]} rotation-y={-Math.PI / 2} scale={[2, 5, 1]} />
+    </Environment>
+  );
+});
 
 /* ============================================================
    MAIN COMPONENT
@@ -1146,6 +1187,7 @@ export default function Product3DViewer({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [resetNonce, setResetNonce] = useState(0);
   const controlsRef = useRef();
+  const interacting = useRef(false);
   const { trackCustomizerOpen } = useFootprintTracker();
 
   const product = products.find((p) => p.id === productId) || products[0];
@@ -1330,7 +1372,7 @@ export default function Product3DViewer({
               <FirstFrame onReady={onReady} />
               <ambientLight intensity={0.58} />
               <directionalLight position={[3, 5, 4]} intensity={1.1} />
-              <Environment preset="city" />
+              <StudioLighting />
               <CameraFramingController
                 product={product}
                 isExploded={isExploded}
@@ -1339,6 +1381,7 @@ export default function Product3DViewer({
               />
               <Rig
                 key={product.id}
+                interacting={interacting}
                 product={product}
                 finish={selectedFinish}
                 brand={brand}
@@ -1353,6 +1396,9 @@ export default function Product3DViewer({
               <OrbitControls
                 ref={controlsRef}
                 enablePan={false}
+                enableDamping
+                onStart={() => { interacting.current = true; }}
+                onEnd={() => { interacting.current = false; }}
                 minDistance={activeMinDistance}
                 maxDistance={activeMaxDistance}
                 minPolarAngle={Math.PI / 5}

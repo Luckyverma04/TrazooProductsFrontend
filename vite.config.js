@@ -176,13 +176,12 @@ export default defineConfig({
     // Manual chunk splitting for optimal caching
     rollupOptions: {
       output: {
-        // Never pull shared React helpers into an optional WebGL chunk.
+        // Split only the standalone engine. Fiber and Drei share dependencies
+        // with the viewer and must initialize in Rollup's dependency order.
         onlyExplicitManualChunks: true,
         manualChunks(id) {
           const pkg = id.split('/node_modules/').pop();
           if (pkg.startsWith('three/')) return 'three-core';
-          if (pkg.startsWith('@react-three/fiber/')) return 'three-fiber';
-          if (pkg.startsWith('@react-three/drei/') || pkg.startsWith('three-stdlib/')) return 'three-controls';
         },
         // Better chunk naming for caching
         chunkFileNames: 'assets/js/[name]-[hash].js',
