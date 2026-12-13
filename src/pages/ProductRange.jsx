@@ -1,4 +1,4 @@
-import studioPreview from "../assets/slides/optimized/curated-kits-640.webp";
+import StudioPoster from "../components/products/StudioPoster";
 import {
   useState,
   useEffect,
@@ -35,19 +35,6 @@ import { CatalogSkeleton } from "../components/ui/RouteLoading";
 // LAZY-LOADED HEAVY COMPONENTS
 // Load only when user interacts - not on initial paint
 // ============================================
-
-// 3D Gift Box (already lazy)
-function StudioPreview({ caption, onRetry }) {
-  return (
-    <figure className="relative h-[385px] sm:h-[405px] lg:h-[412px] overflow-hidden rounded-2xl">
-      <img src={studioPreview} alt="Corporate gift kits" className="h-full w-full object-cover" />
-      <figcaption role="status" className="absolute bottom-3 left-3 rounded bg-white px-3 py-2 text-xs">
-        {caption}
-        {onRetry && <button type="button" onClick={onRetry} className="ml-2 font-semibold underline">Retry</button>}
-      </figcaption>
-    </figure>
-  );
-}
 
 // Heavy modals - loaded on demand
 const FormModal = lazy(() => import("../components/FormModal"));
@@ -200,6 +187,8 @@ const MobileFilterDrawer = ({
 function InteractivePreview() {
   const [attempt, setAttempt] = useState(0);
   const [viewer, setViewer] = useState(null);
+  const [revealed, setRevealed] = useState(false);
+  const reveal = useCallback(() => setRevealed(true), []);
   const [failure, setFailure] = useState(null);
   const activate = () => {
     setFailure(null);
@@ -213,7 +202,10 @@ function InteractivePreview() {
       if (!cancelled) setFailure("3D preview is taking longer than expected.");
     }, 12000);
     import("../components/products/GiftBox3D").then(module => {
-      if (!cancelled) setViewer(module);
+      if (!cancelled) {
+        setFailure(null);
+        setViewer(module);
+      }
     }).catch(error => {
       if (cancelled) return;
       console.error("3D studio module failed to load", error);
@@ -222,17 +214,39 @@ function InteractivePreview() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [attempt]);
 
-  if (viewer) {
-    const GiftBox3D = viewer.default;
-    return <GiftBox3D />;
-  }
-  if (failure) return <StudioPreview caption={failure} onRetry={activate} />;
-  if (attempt) return <StudioPreview caption="Preparing interactive preview..." />;
+  const GiftBox3D = viewer?.default;
+  const loading = attempt > 0 && !failure && !revealed;
   return (
-    <button type="button" className="relative block w-full rounded-2xl focus-visible:ring-2 focus-visible:ring-orange-600" onClick={activate}>
-      <img src={studioPreview} alt="Corporate gift kits" className="h-[385px] w-full rounded-2xl object-cover sm:h-[405px] lg:h-[412px]" />
-      <span className="absolute bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900 px-5 py-3 text-sm font-semibold text-white shadow-lg">Open 3D preview</span>
-    </button>
+    <div className="relative isolate h-[385px] w-full min-w-0 overflow-hidden rounded-2xl bg-[#f1ece2] sm:h-[405px] lg:h-[412px]">
+      {GiftBox3D && (
+        <div className="absolute inset-0" inert={!revealed}>
+          <GiftBox3D onSceneSettled={reveal} />
+        </div>
+      )}
+      <div
+        className={`absolute inset-0 z-40 overflow-hidden rounded-2xl motion-safe:transition-opacity motion-safe:duration-300 ${revealed ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        aria-hidden={revealed}
+      >
+        <StudioPoster />
+        {!revealed && (
+          <button
+            type="button"
+            aria-label={failure ? "Retry 3D preview" : "Explore in 3D. Rotate and zoom the products"}
+            aria-busy={loading}
+            disabled={loading}
+            onClick={activate}
+            className="absolute inset-0 flex w-full items-center justify-center rounded-2xl focus-visible:outline-offset-[-4px] disabled:cursor-wait"
+          >
+            {(loading || failure) && (
+              <span role="status" className="flex min-h-[18%] min-w-[min(100%,max(38%,18rem))] flex-col items-center justify-center rounded-xl bg-stone-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+                {failure || "Preparing interactive preview..."}
+                {failure && <span className="underline">Retry</span>}
+              </span>
+            )}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -599,7 +613,7 @@ const ProductRange = () => {
             </div>
 
             {/* Right: Interactive 3D gift box */}
-            <div>
+            <div className="min-w-0">
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-widest text-[#0F172A]/70">
                   Interactive 3D Brand Studio
