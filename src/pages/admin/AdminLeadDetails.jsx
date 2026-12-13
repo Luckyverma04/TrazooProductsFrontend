@@ -1,3 +1,4 @@
+import { LeadScore } from "../../components/LeadScore";
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import API from "../../config/api";
@@ -236,6 +237,7 @@ const AdminLeadDetails = () => {
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">{displayName}</h1>
+                <LeadScore lead={lead} details />
                 <p className="text-sm text-gray-500 mt-1">Lead Details – Admin View</p>
               </div>
             </div>

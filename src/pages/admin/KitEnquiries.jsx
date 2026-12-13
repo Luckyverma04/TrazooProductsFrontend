@@ -1,3 +1,4 @@
+import { LeadScore } from "../../components/LeadScore";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -237,7 +238,7 @@ const KitEnquiries = () => {
                     <div>
                       <h3 className="text-xl font-bold text-gray-800 mb-2 flex items-center gap-2">
                         <User className="text-pink-600" size={20} />
-                        {enquiry.customerName}
+                        {enquiry.customerName || enquiry.name} <LeadScore lead={enquiry} />
                       </h3>
                       <div className="flex flex-wrap gap-3 text-sm text-gray-600">
                         <span className="flex items-center gap-1">
@@ -486,6 +487,7 @@ const KitEnquiries = () => {
                 <div className="bg-gray-50 rounded-lg p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <p className="text-xs text-gray-500 mb-1">Name</p>
+                    <LeadScore lead={selectedEnquiry} details />
                     <p className="font-semibold text-gray-800">{selectedEnquiry.customerName || selectedEnquiry.name}</p>
                   </div>
                   <div>

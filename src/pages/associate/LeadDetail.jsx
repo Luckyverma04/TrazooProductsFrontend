@@ -1,3 +1,4 @@
+import { LeadScore } from "../../components/LeadScore";
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import API from "../../config/api";
@@ -18,9 +19,18 @@ const LeadDetail = () => {
     setLead(res.data.enquiry);
   }, [id]);
 
+  const [failedId, setFailedId] = useState(null);
   useEffect(() => {
-    fetchLead();
-  }, [fetchLead]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    API.get(`/api/enquiry/${id}`, { signal }).then(({ data }) => {
+      if (!signal.aborted) {
+        setLead(data.enquiry);
+        setFailedId(null);
+      }
+    }).catch(() => { if (!signal.aborted) setFailedId(id); });
+    return () => controller.abort();
+  }, [id]);
 
   // 🔹 STATUS UPDATE
   const updateStatus = async () => {
@@ -57,7 +67,8 @@ const LeadDetail = () => {
     fetchLead();
   };
 
-  if (!lead) {
+  if (failedId === id) return <p role="alert">Unable to load this lead.</p>;
+  if (!lead || lead._id !== id) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-orange-50 flex items-center justify-center">
         <div className="text-center">
@@ -101,6 +112,7 @@ const LeadDetail = () => {
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">{lead.fullName}</h1>
+                <LeadScore lead={lead} details />
                 <p className="text-sm text-gray-500 mt-1">Lead Details & Management</p>
               </div>
             </div>

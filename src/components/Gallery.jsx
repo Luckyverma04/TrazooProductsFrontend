@@ -164,7 +164,7 @@ const Gallery = ({ onEnquireClick }) => {
     }, 900);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [stepSequence.length]);
 
   const activeStep = stepSequence[sequenceIndex];
 

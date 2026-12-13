@@ -31,7 +31,7 @@ const STATS = [
 
 const SERIF_FONT = "'Fraunces', Georgia, 'Times New Roman', serif";
 
-export default function About({ onEnquireClick: _ON_ENQUIRE_CLICK }) {
+export default function About() {
   return (
     <section
       id="about"

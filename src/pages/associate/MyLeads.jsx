@@ -1,3 +1,4 @@
+import { LeadScore, ScoreFilter } from "../../components/LeadScore";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import API from "../../config/api";
@@ -9,6 +10,8 @@ const MyLeads = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("ALL");
 
+  const [temperature, setTemperature] = useState("");
+  const [hotCount, setHotCount] = useState(0);
   const [page, setPage] = useState(1);
   const [linked, setLinked] = useState(false);
   const [pages, setPages] = useState(1);
@@ -21,10 +24,11 @@ const MyLeads = () => {
       setLoading(true);
       setError("");
       try {
-        const params = { page, search: searchTerm, linked, status: filterStatus };
+        const params = { temperature, page, search: searchTerm, linked, status: filterStatus };
         const { data } = await API.get("/api/enquiry/my/leads", { signal, params });
         if (signal.aborted) return;
         setLeads(data.leads);
+        setHotCount(data.hotCount || 0);
         setCounts(data.counts || {});
         setPages(Math.max(1, data.pagination.pages));
       } catch {
@@ -34,7 +38,7 @@ const MyLeads = () => {
       }
     }, 200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [page, searchTerm, linked, filterStatus]);
+  }, [temperature, page, searchTerm, linked, filterStatus]);
 
   const filteredLeads = leads;
   const statusCounts = { IN_PROCESS: 0, NOT_INTERESTED: 0, CONVERTED: 0, ...counts,
@@ -101,6 +105,15 @@ const MyLeads = () => {
             </div>
           </div>
 
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <button disabled={loading || Boolean(error)} className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-left text-sm font-bold text-orange-950" onClick={() => {
+              setPage(1); setFilterStatus("ALL"); setTemperature("Priority");
+            }}>
+              Hot leads / Priority follow-up {loading || error ? "" : "(" + hotCount + ")"}
+              <span className="block text-xs font-normal">Open leads matching search and guest filters</span>
+            </button>
+            <ScoreFilter value={temperature} onChange={value => { setPage(1); setTemperature(value); setFilterStatus("ALL"); }} />
+          </div>
           <div className="mt-4 flex flex-wrap gap-4 text-sm">
             <label><input type="checkbox" checked={linked} onChange={event => { setPage(1); setLinked(event.target.checked); }} /> Linked guest visits</label>
             <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
@@ -152,19 +165,20 @@ const MyLeads = () => {
               </svg>
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">
-              {linked || searchTerm || filterStatus !== 'ALL' ? 'No Matching Leads' : 'No Leads Assigned'}
+              {temperature || linked || searchTerm || filterStatus !== 'ALL' ? 'No Matching Leads' : 'No Leads Assigned'}
             </h2>
             <p className="text-gray-600">
-              {linked || searchTerm || filterStatus !== 'ALL'
+              {temperature || linked || searchTerm || filterStatus !== 'ALL'
                 ? 'Try adjusting your search or filter criteria' 
                 : "You don't have any leads assigned to you yet. Check back later!"}
             </p>
-            {(linked || searchTerm || filterStatus !== 'ALL') && (
+            {(temperature || linked || searchTerm || filterStatus !== 'ALL') && (
               <button
                 onClick={() => {
                   setLinked(false);
                   setPage(1);
                   setSearchTerm("");
+                  setTemperature("");
                   setFilterStatus("ALL");
                 }}
                 className="mt-4 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
@@ -197,6 +211,7 @@ const MyLeads = () => {
 
                 {/* Card Body */}
                 <div className="p-5">
+                  <LeadScore lead={lead} details />
                   <h3 className="text-lg font-bold text-gray-900 mb-4 truncate group-hover:text-blue-600 transition-colors">{lead.fullName}</h3>
                   <p className="mb-2 text-xs text-gray-600">{lead.enquiryType?.replaceAll("_", " ")} · {lead.status}{lead.guestSessionId && " · Guest visit linked"}</p>
                   

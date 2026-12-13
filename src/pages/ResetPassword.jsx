@@ -59,7 +59,7 @@ const ResetPassword = () => {
     setError("");
 
     try {
-      const res = await axios.post(`${API}/api/auth/reset-password/${token}`, {
+      await axios.post(`${API}/api/auth/reset-password/${token}`, {
         password,
         confirmPassword,
       });

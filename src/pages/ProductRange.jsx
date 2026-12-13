@@ -45,7 +45,9 @@ function StudioPreview({ caption }) {
     </figure>
   );
 }
-const GiftBox3D = lazy(() => import("../components/products/GiftBox3D").catch(() => ({
+let viewerRequest;
+const loadViewer = () => viewerRequest ??= import("../components/products/GiftBox3D");
+const GiftBox3D = lazy(() => loadViewer().catch(() => ({
   default: () => <StudioPreview caption="Interactive 3D is unavailable." />,
 })));
 
@@ -197,6 +199,30 @@ const MobileFilterDrawer = ({
 );
 
 /* ================= MAIN COMPONENT ================= */
+function InteractivePreview() {
+  const [active, setActive] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    const timer = setTimeout(() => { if (!cancelled) setFailed(true); }, 12000);
+    loadViewer().then(() => clearTimeout(timer), () => clearTimeout(timer));
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [active]);
+  if (failed) return <StudioPreview caption="Interactive preview timed out." />;
+  if (active) return (
+    <Suspense fallback={<StudioPreview caption="Preparing interactive preview..." />}>
+      <GiftBox3D />
+    </Suspense>
+  );
+  return (
+    <button type="button" className="relative block w-full rounded-2xl focus-visible:ring-2 focus-visible:ring-orange-600" onClick={() => setActive(true)}>
+      <img src={studioPreview} alt="Corporate gift kits" className="h-[385px] w-full rounded-2xl object-cover sm:h-[405px] lg:h-[412px]" />
+      <span className="absolute bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900 px-5 py-3 text-sm font-semibold text-white shadow-lg">Open 3D preview</span>
+    </button>
+  );
+}
+
 const ProductRange = () => {
   const [searchParams] = useSearchParams();
   const catalogSectionRef = useRef(null);
@@ -566,17 +592,11 @@ const ProductRange = () => {
                   Interactive 3D Brand Studio
                 </span>
                 <span className="text-[11px] font-medium text-gray-500">
-                  Drag to rotate · Scroll to zoom
+                  Rotate and zoom in 3D
                 </span>
               </div>
 
-              <Suspense
-                fallback={
-                  <StudioPreview caption="Preparing interactive preview…" />
-                }
-              >
-                <GiftBox3D />
-              </Suspense>
+              <InteractivePreview />
 
               <div className="mt-2 text-right">
                 <button

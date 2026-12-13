@@ -100,7 +100,7 @@ const StepLogo = ({ onNext, onBack }) => {
       // Pass the FILE OBJECT to next step - This is the key fix!
       onNext(file);
       
-    } catch (_ERROR) {
+    } catch {
       alert("Failed to process logo");
     } finally {
       setLoading(false);

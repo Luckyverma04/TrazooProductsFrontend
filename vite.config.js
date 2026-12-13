@@ -176,39 +176,19 @@ export default defineConfig({
     // Manual chunk splitting for optimal caching
     rollupOptions: {
       output: {
-        manualChunks: {
-          // Core React vendor chunk
-          'vendor-react': [
-            'react',
-            'react-dom',
-            'react-router-dom',
-          ],
-          // Three.js & React Three Fiber - heavy 3D chunk
-          'vendor-three': [
-            'three',
-            '@react-three/fiber',
-            '@react-three/drei',
-          ],
-          // Charts library (Recharts)
-          'vendor-charts': [
-            'recharts',
-          ],
-          // Icons - lucide-react is used everywhere
-          'vendor-icons': [
-            'lucide-react',
-          ],
-          // Animation library
-          'vendor-animation': [
-            'framer-motion',
-          ],
-          // HTTP client
-          'vendor-utils': [
-            'axios',
-          ],
-          // Spline viewer (if used)
-          'vendor-spline': [
-            '@splinetool/react-spline',
-          ],
+        // Never pull shared React helpers into an optional WebGL chunk.
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          const pkg = id.split('/node_modules/').pop();
+          if (pkg.startsWith('three/')) return 'three-core';
+          if (pkg.startsWith('@react-three/fiber/')) return 'three-fiber';
+          if (pkg.startsWith('@react-three/drei/') || pkg.startsWith('three-stdlib/')) return 'three-controls';
+          if (/^(react|react-dom|react-router|react-router-dom|scheduler)\//.test(pkg)) return 'vendor-react';
+          if (pkg.startsWith('recharts/')) return 'vendor-charts';
+          if (pkg.startsWith('lucide-react/')) return 'vendor-icons';
+          if (pkg.startsWith('framer-motion/')) return 'vendor-animation';
+          if (pkg.startsWith('axios/')) return 'vendor-utils';
+          if (pkg.startsWith('@splinetool/')) return 'vendor-spline';
         },
         // Better chunk naming for caching
         chunkFileNames: 'assets/js/[name]-[hash].js',
@@ -254,9 +234,6 @@ export default defineConfig({
       'lucide-react',
       'axios',
       'framer-motion',
-      'three',
-      '@react-three/fiber',
-      '@react-three/drei',
       'recharts',
       'use-sync-external-store',
       'use-sync-external-store/shim',
