@@ -314,7 +314,12 @@ const ProductRange = () => {
   }, [searchParams]);
 
   // Fetch active products from backend with B2B filters
+  const currentRequest = useRef(null);
   const fetchProducts = useCallback(async (pageNum = 1, isLoadMore = false) => {
+    currentRequest.current?.abort();
+    const controller = new AbortController();
+    currentRequest.current = controller;
+    const { signal } = controller;
     if (!isLoadMore) {
       setLoading(true);
     } else {
@@ -323,7 +328,8 @@ const ProductRange = () => {
     setFetchError("");
 
     try {
-      const res = await requestCatalog(debouncedSearch, filters, sortBy, rotationSeed, pageNum);
+      const res = await requestCatalog(debouncedSearch, filters, sortBy, rotationSeed, pageNum, signal);
+      if (signal.aborted) return;
       // Handle paginated response { products, total, page, limit, totalPages, hasMore }
       const data = res.data;
       const newProducts = data?.products || [];
@@ -336,7 +342,7 @@ const ProductRange = () => {
       setHasMore(data?.hasMore || false);
       setPage(pageNum);
     } catch (error) {
-      console.error("Failed to fetch products:", error);
+      if (signal.aborted) return;
       const serverMsg = error.response?.data?.message;
       const isNetworkErr = !error.response;
       if (import.meta.env.DEV && isNetworkErr) {
@@ -350,14 +356,17 @@ const ProductRange = () => {
         );
       }
     } finally {
-      setLoading(false);
-      setIsLoadingMore(false);
+      if (!signal.aborted) {
+        setLoading(false);
+        setIsLoadingMore(false);
+      }
     }
   }, [debouncedSearch, filters, sortBy, rotationSeed]);
 
   // Reset to page 1 whenever filters, search, or sort changes
   useEffect(() => {
     fetchProducts(1, false);
+    return () => currentRequest.current?.abort();
   }, [fetchProducts]);
 
   // Live package pricing calculation

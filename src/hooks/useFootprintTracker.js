@@ -29,7 +29,9 @@ function queueEvent(event) {
   }
   try {
     const q = JSON.parse(sessionStorage.getItem(EVENT_QUEUE_KEY) || "[]");
-    q.push({ ...event, occurredAt: new Date().toISOString() });
+    const entry = { ...event, occurredAt: new Date().toISOString() };
+    if (new Blob([JSON.stringify(entry)]).size > 8192) return;
+    q.push(entry);
     if (q.length > MAX_QUEUE_SIZE) {
       q.splice(0, q.length - MAX_QUEUE_SIZE);
     }
@@ -41,7 +43,8 @@ function queueEvent(event) {
 
 function getQueuedEvents() {
   try {
-    return JSON.parse(sessionStorage.getItem(EVENT_QUEUE_KEY) || "[]");
+    const events = JSON.parse(sessionStorage.getItem(EVENT_QUEUE_KEY) || "[]");
+    return Array.isArray(events) ? events.slice(-MAX_QUEUE_SIZE) : [];
   } catch {
     return [];
   }
@@ -80,13 +83,28 @@ function flushQueue(useBeacon = false) {
   }
   const events = getQueuedEvents();
   if (!events.length) return Promise.resolve();
-  const toSend = events.splice(0, MAX_BATCH_SIZE);
+  const sends = [];
+  do {
+    const chunk = [];
+    let bytes = 2;
+    while (events.length && chunk.length < MAX_BATCH_SIZE) {
+      const size = new Blob([JSON.stringify(events[0])]).size;
+      if (size > 8192) {
+        events.shift();
+        continue;
+      }
+      if (bytes + size + 1 > 48000) break;
+      bytes += size + 1;
+      chunk.push(events.shift());
+    }
+    sends.push(sendEvents(chunk, useBeacon));
+  } while (useBeacon && events.length);
   try {
     sessionStorage.setItem(EVENT_QUEUE_KEY, JSON.stringify(events));
   } catch {
-    // Ignore storage quota errors
+    clearEventQueue();
   }
-  return sendEvents(toSend, useBeacon);
+  return Promise.all(sends);
 }
 
 function clearEventQueue() {
@@ -133,9 +151,18 @@ export function FootprintRouteTracker() {
           device: getDeviceInfo(),
           referrer: getReferrer(),
         });
-        enterTimeRef.current = Date.now();
+        enterTimeRef.current = null;
       }
       flushQueue(true);
+    };
+
+    const resetOnSignIn = event => {
+      if (event.key === "token" && event.newValue) {
+        activeRouteRef.current = null;
+        activeSessionRef.current = null;
+        enterTimeRef.current = null;
+        clearEventQueue();
+      }
     };
 
     const handleVisibilityChange = () => {
@@ -146,14 +173,16 @@ export function FootprintRouteTracker() {
       }
     };
 
+    window.addEventListener("storage", resetOnSignIn);
     window.addEventListener("pagehide", handleExitFlush);
-    window.addEventListener("beforeunload", handleExitFlush);
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       clearInterval(timer);
+      window.removeEventListener("storage", resetOnSignIn);
       window.removeEventListener("pagehide", handleExitFlush);
-      window.removeEventListener("beforeunload", handleExitFlush);
+
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       flushQueue(true);
     };
@@ -193,8 +222,9 @@ export function FootprintRouteTracker() {
     });
 
     return () => {
-      if (getSessionId() !== sessionId) return;
-      const elapsed = Math.max(0, Math.round((Date.now() - enterTime) / 1000));
+      if (!enterTimeRef.current || getSessionId() !== sessionId) return;
+      const elapsed = Math.max(0, Math.round((Date.now() - enterTimeRef.current) / 1000));
+      enterTimeRef.current = null;
       queueEvent({
         sessionId,
         visitorId,

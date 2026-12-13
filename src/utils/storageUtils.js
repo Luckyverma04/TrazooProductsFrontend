@@ -9,11 +9,11 @@ export const storageUtils = {
     }
     try {
       localStorage.setItem(key, value);
-    } catch (_err) {
+    } catch {
       console.warn(`localStorage blocked for ${key}, using sessionStorage`);
       try {
         sessionStorage.setItem(key, value);
-      } catch (_sessionErr) {
+      } catch {
         console.error(`Both storage methods failed for ${key}`);
       }
     }
@@ -24,14 +24,14 @@ export const storageUtils = {
     try {
       const localValue = localStorage.getItem(key);
       if (localValue) return localValue;
-    } catch (_err) {
+    } catch {
       console.warn(`localStorage access blocked for ${key}`);
     }
 
     try {
       const sessionValue = sessionStorage.getItem(key);
       if (sessionValue) return sessionValue;
-    } catch (_err) {
+    } catch {
       console.warn(`sessionStorage access blocked for ${key}`);
     }
 
@@ -42,13 +42,13 @@ export const storageUtils = {
   removeItem: (key) => {
     try {
       localStorage.removeItem(key);
-    } catch (_err) {
+    } catch {
       console.warn(`localStorage removeItem blocked for ${key}`);
     }
 
     try {
       sessionStorage.removeItem(key);
-    } catch (_err) {
+    } catch {
       console.warn(`sessionStorage removeItem blocked for ${key}`);
     }
   },
@@ -58,18 +58,10 @@ export const storageUtils = {
     storageUtils.removeItem("user");
   },
 
-  // CLEAR: Clear both storage methods
   clear: () => {
-    try {
-      localStorage.clear();
-    } catch (_err) {
-      console.warn("localStorage clear blocked");
-    }
-
-    try {
-      sessionStorage.clear();
-    } catch (_err) {
-      console.warn("sessionStorage clear blocked");
+    storageUtils.clearAuth();
+    for (const key of ["trazoo_session_id", "trazoo_event_queue", "tz_ignore_footprint"]) {
+      storageUtils.removeItem(key);
     }
   },
 };

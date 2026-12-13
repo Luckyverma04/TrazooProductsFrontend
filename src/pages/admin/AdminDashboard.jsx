@@ -1,3 +1,4 @@
+import useLatestRequest from "../../hooks/useLatestRequest";
 import { Journey } from "../../components/admin/GuestJourneys";
 import AdminUsersTab from "../../components/admin/AdminUsersTab";
 import { memo, useRef, useImperativeHandle, useState, useEffect, useCallback } from "react";
@@ -122,6 +123,7 @@ const formatDuration = (seconds) => {
 };
 
 const AdminDashboard = ({ defaultTab = "overview" }) => {
+  const beginRequest = useLatestRequest();
   const bulkRef = useRef(null);
   const detailsRef = useRef(null);
   const navigate = useNavigate();
@@ -210,36 +212,41 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
   );
 
   const fetchOverview = useCallback(async (range = dateRange) => {
+    const signal = beginRequest("Overview");
     try {
       const res = await API.get("/api/admin/dashboard/overview", {
-        params: { range },
+        signal, params: { range },
       });
       setOverviewUpdated(Date.now());
       setOverviewData(res.data?.data || null);
     } catch (error) {
+      if (signal.aborted) return;
       console.error("Dashboard overview error:", error);
     }
-  }, [dateRange]);
+  }, [beginRequest, dateRange]);
 
   const fetchFootprints = useCallback(async (range = dateRange) => {
+    const signal = beginRequest("Footprints");
     setLoadingFootprints(true);
     try {
       const res = await API.get("/api/admin/dashboard/footprints", {
-        params: { range },
+        signal, params: { range },
       });
       setFootprintsUpdated(Date.now());
       setFootprintsData(res.data?.data || null);
     } catch (error) {
+      if (signal.aborted) return;
       console.error("Footprints analytics error:", error);
     } finally {
-      setLoadingFootprints(false);
+      if (!signal.aborted) setLoadingFootprints(false);
     }
-  }, [dateRange]);
+  }, [beginRequest, dateRange]);
 
   const fetchDashboardSummary = useCallback(async () => {
+    const signal = beginRequest("DashboardSummary");
     setLoading(true);
     try {
-      const res = await API.get("/api/auth/dashboard/summary");
+      const res = await API.get("/api/auth/dashboard/summary", { signal });
       setDashboardData({
         totalUsers: res.data.totalUsers ?? 0,
         totalLeads: res.data.totalLeads ?? 0,
@@ -247,26 +254,30 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
         activeLeads: res.data.activeLeads ?? 0,
       });
     } catch (error) {
+      if (signal.aborted) return;
       console.error("Dashboard summary error:", error);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [beginRequest]);
 
   const fetchAllUsers = useCallback(async () => {
+    const signal = beginRequest("AllUsers");
     setLoadingUsers(true);
     try {
-      const res = await API.get("/api/auth/all", { params: { limit: 100 } });
+      const res = await API.get("/api/auth/all", { signal, params: { limit: 100 } });
       setAllUsers(res.data?.users || res.data || []);
     } catch (error) {
+      if (signal.aborted) return;
       console.error("Fetch users error:", error);
     } finally {
-      setLoadingUsers(false);
+      if (!signal.aborted) setLoadingUsers(false);
     }
-  }, []);
+  }, [beginRequest]);
 
   const fetchEnquiries = useCallback(
     async (page = 1, search = "", assigned = "", dateFilter = enquiryDateFilter, customStart = enquiryCustomStart, customEnd = enquiryCustomEnd) => {
+      const signal = beginRequest("Enquiries");
       setLoadingEnquiries(true);
       try {
         const params = { page, limit: 20 };
@@ -276,17 +287,18 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
         if (customStart) params.startDate = customStart;
         if (customEnd) params.endDate = customEnd;
 
-        const res = await API.get("/api/enquiry", { params });
+        const res = await API.get("/api/enquiry", { signal, params });
         setEnquiries(res.data?.enquiries || []);
         setLeadsTotalPages(res.data?.pagination?.pages || 1);
         setLeadsPage(page);
       } catch (error) {
+        if (signal.aborted) return;
         console.error("Fetch enquiries error:", error);
       } finally {
-        setLoadingEnquiries(false);
+        if (!signal.aborted) setLoadingEnquiries(false);
       }
     },
-    [enquiryDateFilter, enquiryCustomStart, enquiryCustomEnd]
+    [beginRequest, enquiryDateFilter, enquiryCustomStart, enquiryCustomEnd]
   );
 
   const fetchKitEnquiries = useCallback(
@@ -299,6 +311,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
       customStart = kitCustomStart,
       customEnd = kitCustomEnd
     ) => {
+      const signal = beginRequest("KitEnquiries");
       setLoadingKits(true);
       try {
         const params = { page, limit: 20 };
@@ -309,21 +322,23 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
         if (customStart) params.startDate = customStart;
         if (customEnd) params.endDate = customEnd;
 
-        const res = await API.get("/api/kit-enquiry", { params });
+        const res = await API.get("/api/kit-enquiry", { signal, params });
         setKitEnquiries(res.data?.enquiries || []);
         setKitTotalPages(res.data?.pagination?.pages || 1);
         setKitPage(page);
       } catch (error) {
+        if (signal.aborted) return;
         console.error("Fetch kit enquiries error:", error);
       } finally {
-        setLoadingKits(false);
+        if (!signal.aborted) setLoadingKits(false);
       }
     },
-    [kitDateFilter, kitCustomStart, kitCustomEnd]
+    [beginRequest, kitDateFilter, kitCustomStart, kitCustomEnd]
   );
 
   const fetchProposals = useCallback(
     async (dateFilter = proposalDateFilter, customStart = proposalCustomStart, customEnd = proposalCustomEnd) => {
+      const signal = beginRequest("Proposals");
       setLoadingProposals(true);
       try {
         const params = {};
@@ -331,15 +346,16 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
         if (customStart) params.startDate = customStart;
         if (customEnd) params.endDate = customEnd;
 
-        const res = await API.get("/api/proposal-requests", { params });
+        const res = await API.get("/api/proposal-requests", { signal, params });
         setProposals(Array.isArray(res.data) ? res.data : res.data?.requests || []);
       } catch (error) {
+        if (signal.aborted) return;
         console.error("Fetch proposals error:", error);
       } finally {
-        setLoadingProposals(false);
+        if (!signal.aborted) setLoadingProposals(false);
       }
     },
-    [proposalDateFilter, proposalCustomStart, proposalCustomEnd]
+    [beginRequest, proposalDateFilter, proposalCustomStart, proposalCustomEnd]
   );
 
   // Auth guard & initial dashboard bootstrap
@@ -361,7 +377,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
 
       setAdmin(user);
       fetchDashboardSummary();
-      fetchOverview(dateRange);
       fetchAllUsers();
 
       if (location.state?.openLeadsModal) {
@@ -376,12 +391,14 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
   }, [
     navigate,
     location.state,
-    dateRange,
     fetchDashboardSummary,
-    fetchOverview,
     fetchAllUsers,
     handleSelectTab,
   ]);
+
+  useEffect(() => {
+    if (admin && activeTab === "overview") fetchOverview(dateRange);
+  }, [admin, activeTab, fetchOverview, dateRange]);
 
   // Lazy-fetch tab data when activeTab changes
   useEffect(() => {
@@ -845,7 +862,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                     value={enquirySearch}
                     onChange={(e) => {
                       setEnquirySearch(e.target.value);
-                      fetchEnquiries(1, e.target.value, assignedFilter, enquiryDateFilter, enquiryCustomStart, enquiryCustomEnd);
                     }}
                     placeholder="Search name, email, phone, company..."
                     className="w-full rounded-xl border border-gray-200 pl-9 pr-3 py-2 text-sm focus:border-[#DF4607] focus:outline-none"
@@ -863,7 +879,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                       type="button"
                       onClick={() => {
                         setAssignedFilter(f.id);
-                        fetchEnquiries(1, enquirySearch, f.id, enquiryDateFilter, enquiryCustomStart, enquiryCustomEnd);
                       }}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                         assignedFilter === f.id
@@ -886,7 +901,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                     if (e.target.value !== "custom") {
                       setEnquiryCustomStart("");
                       setEnquiryCustomEnd("");
-                      fetchEnquiries(1, enquirySearch, assignedFilter, e.target.value, "", "");
                     }
                   }}
                   className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
@@ -913,9 +927,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                       value={enquiryCustomEnd}
                       onChange={(e) => {
                         setEnquiryCustomEnd(e.target.value);
-                        if (enquiryCustomStart && e.target.value) {
-                          fetchEnquiries(1, enquirySearch, assignedFilter, "custom", enquiryCustomStart, e.target.value);
-                        }
                       }}
                       className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
                       placeholder="End Date"
@@ -951,6 +962,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                         >
                           <td className="py-3 pr-3">
                             <p className="font-semibold text-gray-900">{lead.fullName}</p>
+                            <p className="text-xs text-gray-500">{lead.finalStatus?.replaceAll("_", " ")}{lead.guestSessionId && " · Journey available"}</p>
                             <p className="text-xs font-medium text-gray-700">Submitted At: {formatDateTime(lead.createdAt)}</p>
                             <p className="text-xs text-gray-500">
                               {lead.phone} {lead.email ? `· ${lead.email}` : ""}
@@ -1035,7 +1047,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                     value={kitSearch}
                     onChange={(e) => {
                       setKitSearch(e.target.value);
-                      fetchKitEnquiries(1, e.target.value, kitTypeFilter, kitStatusFilter);
                     }}
                     placeholder="Search kit enquiries..."
                     className="w-full rounded-xl border border-gray-200 pl-9 pr-3 py-2 text-sm focus:border-[#DF4607] focus:outline-none"
@@ -1047,7 +1058,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                     value={kitTypeFilter}
                     onChange={(e) => {
                       setKitTypeFilter(e.target.value);
-                      fetchKitEnquiries(1, kitSearch, e.target.value, kitStatusFilter);
                     }}
                     className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
                   >
@@ -1060,7 +1070,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                     value={kitStatusFilter}
                     onChange={(e) => {
                       setKitStatusFilter(e.target.value);
-                      fetchKitEnquiries(1, kitSearch, kitTypeFilter, e.target.value);
                     }}
                     className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
                   >
@@ -1083,7 +1092,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                     if (e.target.value !== "custom") {
                       setKitCustomStart("");
                       setKitCustomEnd("");
-                      fetchKitEnquiries(1, kitSearch, kitTypeFilter, kitStatusFilter, e.target.value, "", "");
                     }
                   }}
                   className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
@@ -1110,9 +1118,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                       value={kitCustomEnd}
                       onChange={(e) => {
                         setKitCustomEnd(e.target.value);
-                        if (kitCustomStart && e.target.value) {
-                          fetchKitEnquiries(1, kitSearch, kitTypeFilter, kitStatusFilter, "custom", kitCustomStart, e.target.value);
-                        }
                       }}
                       className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
                       placeholder="End Date"
@@ -1222,7 +1227,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                   value={proposalSearch}
                   onChange={(e) => {
                     setProposalSearch(e.target.value);
-                    fetchProposals(proposalDateFilter, proposalCustomStart, proposalCustomEnd);
                   }}
                   placeholder="Search proposals by name, company, programme..."
                   className="w-full rounded-xl border border-gray-200 pl-9 pr-3 py-2 text-sm focus:border-[#DF4607] focus:outline-none"
@@ -1238,7 +1242,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                     if (e.target.value !== "custom") {
                       setProposalCustomStart("");
                       setProposalCustomEnd("");
-                      fetchProposals(e.target.value, "", "");
                     }
                   }}
                   className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
@@ -1265,9 +1268,6 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                       value={proposalCustomEnd}
                       onChange={(e) => {
                         setProposalCustomEnd(e.target.value);
-                        if (proposalCustomStart && e.target.value) {
-                          fetchProposals("custom", proposalCustomStart, e.target.value);
-                        }
                       }}
                       className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
                       placeholder="End Date"
@@ -1680,6 +1680,7 @@ function DetailDrawers({ ref, enquiries, kitEnquiries, proposals, updatingStatus
 }
 
 function BulkAssignModal({ ref, allUsers, fetchAllUsers, fetchDashboardSummary, activeTab, fetchEnquiries, leadsPage, enquirySearch, assignedFilter }) {
+  const beginRequest = useLatestRequest();
   // Bulk assign modal state
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [bulkLeads, setBulkLeads] = useState([]);
@@ -1692,22 +1693,24 @@ function BulkAssignModal({ ref, allUsers, fetchAllUsers, fetchDashboardSummary, 
   const [bulkLeadsTotalPages, setBulkLeadsTotalPages] = useState(1);
   const [bulkLeadsTotal, setBulkLeadsTotal] = useState(0);
   const fetchBulkLeads = useCallback(async (page = 1, search = "") => {
+    const signal = beginRequest("BulkLeads");
     setLoadingBulkLeads(true);
     try {
       const params = { page, limit: 20, assigned: "no" };
       if (search) params.search = search;
 
-      const res = await API.get("/api/enquiry", { params });
+      const res = await API.get("/api/enquiry", { signal, params });
       setBulkLeads(res.data?.enquiries || []);
       setBulkLeadsTotalPages(res.data?.pagination?.pages || 1);
       setBulkLeadsTotal(res.data?.pagination?.total || 0);
       setBulkLeadsPage(page);
     } catch (error) {
+      if (signal.aborted) return;
       console.error("Fetch bulk leads error:", error);
     } finally {
-      setLoadingBulkLeads(false);
+      if (!signal.aborted) setLoadingBulkLeads(false);
     }
-  }, []);
+  }, [beginRequest]);
 
   const openBulkAssign = async () => {
     setBulkAssignOpen(true);
@@ -1729,12 +1732,12 @@ function BulkAssignModal({ ref, allUsers, fetchAllUsers, fetchDashboardSummary, 
 
     try {
       setLoadingBulkLeads(true);
-      await API.post("/api/enquiry/assign/bulk", {
+      const { data } = await API.post("/api/enquiry/assign/bulk", {
         leadIds: selectedLeads,
         associateId: selectedAssociate,
       });
       apiCache.clearPattern("/api/enquiry");
-      setSuccessMessage(`Assigned ${selectedLeads.length} lead(s) successfully.`);
+      setSuccessMessage(`Assigned ${data.modifiedCount} of ${selectedLeads.length} selected leads.`);
       setSelectedLeads([]);
       setSelectedAssociate("");
       fetchBulkLeads(bulkLeadsPage, bulkSearchTerm);
@@ -1750,7 +1753,7 @@ function BulkAssignModal({ ref, allUsers, fetchAllUsers, fetchDashboardSummary, 
   };
 
   const availableAssignees = allUsers.filter(
-    (u) => String(u.role || "").toLowerCase() !== "admin"
+    (u) => String(u.role || "").toLowerCase() === "associate"
   );
 
   useImperativeHandle(ref, () => ({ open: openBulkAssign }));

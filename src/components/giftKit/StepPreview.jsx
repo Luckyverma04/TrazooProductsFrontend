@@ -57,11 +57,9 @@ const StepPreview = ({
           })),
         };
 
-        console.log("PRICE API PAYLOAD:", payload);
-
         const res = await API.post("/api/kit/calculate-price", payload);
         setPricing(res.data);
-      } catch (_ERR) {
+      } catch {
         alert("Failed to calculate price");
       } finally {
         setLoading(false);
@@ -104,7 +102,7 @@ const StepPreview = ({
 
       await API.post("/api/kit-enquiry", payload);
       onSuccess();
-    } catch (_ERR) {
+    } catch {
       alert("Failed to submit enquiry");
     } finally {
       setSubmitting(false);
