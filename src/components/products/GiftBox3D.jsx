@@ -1,4 +1,4 @@
-import staticPreview from "../../assets/slides/optimized/curated-kits-640.webp";
+import StudioPoster from "./StudioPoster";
 import React, {
   Suspense,
   useEffect,
@@ -1088,21 +1088,27 @@ class SceneErrorBoundary extends React.Component {
 
   componentDidCatch(error) {
     clearTimeout(this.timer);
+    this.props.onSettled?.();
     console.error("3D canvas failed", error);
   }
 
   watch = () => {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.setState({ notice: "Waiting for the first 3D frame." }), 12000);
+    this.timer = setTimeout(() => {
+      this.setState({ notice: "Waiting for the first 3D frame." });
+      this.props.onSettled?.();
+    }, 12000);
   };
 
   ready = () => {
     clearTimeout(this.timer);
     if (this.state.notice) this.setState({ notice: "" });
+    this.props.onSettled?.();
   };
 
   lost = event => {
     event.preventDefault();
+    this.props.onSettled?.();
     clearTimeout(this.timer);
     this.setState({ notice: "Waiting for graphics to reconnect." });
   };
@@ -1129,9 +1135,9 @@ class SceneErrorBoundary extends React.Component {
       <div className="relative h-full w-full" ref={this.host}>
         {!failed && <React.Fragment key={generation}>{this.props.children(this.ready)}</React.Fragment>}
         {(failed || notice) && (
-          <figure className="absolute inset-0">
-            <img src={staticPreview} alt="Corporate gift kit collection" className="h-full w-full object-cover" />
-            <figcaption role="status" className="absolute inset-x-4 top-1/2 rounded bg-white px-3 py-2 text-center text-xs">
+          <figure className="absolute inset-0 overflow-hidden">
+            <StudioPoster />
+            <figcaption role="status" className="absolute inset-x-4 top-1/2 -translate-y-1/2 rounded bg-white px-3 py-5 text-center text-xs">
               {failed ? "Could not start the 3D canvas." : notice}
               <button type="button" className="ml-2 font-semibold underline" onClick={this.retry}>Retry</button>
             </figcaption>
@@ -1159,6 +1165,7 @@ const StudioLighting = React.memo(function StudioLighting() {
    ============================================================ */
 
 export default function Product3DViewer({
+  onSceneSettled,
   defaultProductId = "bottle",
   availableProductIds,
   prices = {},
@@ -1298,7 +1305,7 @@ export default function Product3DViewer({
     : product.maxDistance || 7.0;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#E5DEC9]/90 bg-[#f1ece2] shadow-sm">
+    <div className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E5DEC9]/90 bg-[#f1ece2] shadow-sm">
       {/* Slim Frosted-Glass Top Control Strip */}
       <div className="relative z-20 flex items-center justify-between gap-2 border-b border-white/60 bg-white/75 px-3 py-2 backdrop-blur-md">
         {/* Burger Trigger + Active Selection Indicator */}
@@ -1356,8 +1363,8 @@ export default function Product3DViewer({
       </div>
 
       {/* Main Uncluttered 3D Viewport (harmonized aspect/height with catalog imagery) */}
-      <div className="relative aspect-[5/4] max-h-[380px] w-full bg-gradient-to-b from-[#f5efe6] via-[#f1ece2] to-[#e9e0d0] sm:aspect-[4/3] lg:h-[368px]">
-        <SceneErrorBoundary>
+      <div className="relative min-h-0 w-full flex-1 bg-gradient-to-b from-[#f5efe6] via-[#f1ece2] to-[#e9e0d0]">
+        <SceneErrorBoundary onSettled={onSceneSettled}>
           {onReady => (
         <Canvas dpr={[1, 2]} camera={{ position: [0, 0.5, 4.2], fov: 38 }}>
             <Suspense
