@@ -37,19 +37,17 @@ import { CatalogSkeleton } from "../components/ui/RouteLoading";
 // ============================================
 
 // 3D Gift Box (already lazy)
-function StudioPreview({ caption }) {
+function StudioPreview({ caption, onRetry }) {
   return (
     <figure className="relative h-[385px] sm:h-[405px] lg:h-[412px] overflow-hidden rounded-2xl">
       <img src={studioPreview} alt="Corporate gift kits" className="h-full w-full object-cover" />
-      <figcaption role="status" className="absolute bottom-3 left-3 rounded bg-white px-3 py-2 text-xs">{caption}</figcaption>
+      <figcaption role="status" className="absolute bottom-3 left-3 rounded bg-white px-3 py-2 text-xs">
+        {caption}
+        {onRetry && <button type="button" onClick={onRetry} className="ml-2 font-semibold underline">Retry</button>}
+      </figcaption>
     </figure>
   );
 }
-let viewerRequest;
-const loadViewer = () => viewerRequest ??= import("../components/products/GiftBox3D");
-const GiftBox3D = lazy(() => loadViewer().catch(() => ({
-  default: () => <StudioPreview caption="Interactive 3D is unavailable." />,
-})));
 
 // Heavy modals - loaded on demand
 const FormModal = lazy(() => import("../components/FormModal"));
@@ -200,23 +198,38 @@ const MobileFilterDrawer = ({
 
 /* ================= MAIN COMPONENT ================= */
 function InteractivePreview() {
-  const [active, setActive] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [viewer, setViewer] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const activate = () => {
+    setFailure(null);
+    setAttempt(n => n + 1);
+  };
+
   useEffect(() => {
-    if (!active) return;
+    if (!attempt) return;
     let cancelled = false;
-    const timer = setTimeout(() => { if (!cancelled) setFailed(true); }, 12000);
-    loadViewer().then(() => clearTimeout(timer), () => clearTimeout(timer));
+    const timer = setTimeout(() => {
+      if (!cancelled) setFailure("3D preview is taking longer than expected.");
+    }, 12000);
+    import("../components/products/GiftBox3D").then(module => {
+      if (!cancelled) setViewer(module);
+    }).catch(error => {
+      if (cancelled) return;
+      console.error("3D studio module failed to load", error);
+      setFailure("Could not load the 3D preview.");
+    }).finally(() => clearTimeout(timer));
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [active]);
-  if (failed) return <StudioPreview caption="Interactive preview timed out." />;
-  if (active) return (
-    <Suspense fallback={<StudioPreview caption="Preparing interactive preview..." />}>
-      <GiftBox3D />
-    </Suspense>
-  );
+  }, [attempt]);
+
+  if (viewer) {
+    const GiftBox3D = viewer.default;
+    return <GiftBox3D />;
+  }
+  if (failure) return <StudioPreview caption={failure} onRetry={activate} />;
+  if (attempt) return <StudioPreview caption="Preparing interactive preview..." />;
   return (
-    <button type="button" className="relative block w-full rounded-2xl focus-visible:ring-2 focus-visible:ring-orange-600" onClick={() => setActive(true)}>
+    <button type="button" className="relative block w-full rounded-2xl focus-visible:ring-2 focus-visible:ring-orange-600" onClick={activate}>
       <img src={studioPreview} alt="Corporate gift kits" className="h-[385px] w-full rounded-2xl object-cover sm:h-[405px] lg:h-[412px]" />
       <span className="absolute bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900 px-5 py-3 text-sm font-semibold text-white shadow-lg">Open 3D preview</span>
     </button>
