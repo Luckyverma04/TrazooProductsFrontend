@@ -2,6 +2,7 @@ import studioPreview from "../assets/slides/optimized/curated-kits-640.webp";
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useCallback,
   useMemo,
@@ -28,7 +29,7 @@ import Navbar from "../components/Navbar";
 import SEO from "../components/SEO";
 import ProductCard from "../components/products/ProductCard";
 import { useFootprintTracker } from "../hooks/useFootprintTracker";
-import { SectionSkeleton } from "../components/ui/AppLoader";
+import { CatalogSkeleton } from "../components/ui/RouteLoading";
 
 // ============================================
 // LAZY-LOADED HEAVY COMPONENTS
@@ -307,9 +308,12 @@ const ProductRange = () => {
 
   const previousParams = useRef(searchParams.toString());
   // Sync URL query params (e.g. footer links)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousParams.current === searchParams.toString()) return;
     previousParams.current = searchParams.toString();
+    const query = searchParams.get("q") || "";
+    setSearchInput(query);
+    setDebouncedSearch(query.trim());
     setFilters(filtersFromParams(searchParams));
   }, [searchParams]);
 
@@ -322,6 +326,8 @@ const ProductRange = () => {
     const { signal } = controller;
     if (!isLoadMore) {
       setLoading(true);
+      setProducts([]);
+      setHasMore(false);
     } else {
       setIsLoadingMore(true);
     }
@@ -332,7 +338,8 @@ const ProductRange = () => {
       if (signal.aborted) return;
       // Handle paginated response { products, total, page, limit, totalPages, hasMore }
       const data = res.data;
-      const newProducts = data?.products || [];
+      if (!Array.isArray(data?.products)) throw new Error("Invalid catalog response");
+      const newProducts = data.products;
 
       if (isLoadMore) {
         setProducts((prev) => [...prev, ...newProducts]);
@@ -364,7 +371,7 @@ const ProductRange = () => {
   }, [debouncedSearch, filters, sortBy, rotationSeed]);
 
   // Reset to page 1 whenever filters, search, or sort changes
-  useEffect(() => {
+  useLayoutEffect(() => {
     fetchProducts(1, false);
     return () => currentRequest.current?.abort();
   }, [fetchProducts]);
@@ -790,7 +797,7 @@ const ProductRange = () => {
                 )}
 
                 {/* Loading Skeletons - Clean, lightweight, preserves grid height */}
-                {loading && <SectionSkeleton count={20} />}
+                {loading && <CatalogSkeleton />}
 
                 {/* Empty State */}
                 {!loading && !fetchError && products.length === 0 && (

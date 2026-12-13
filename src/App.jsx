@@ -1,3 +1,4 @@
+import { CatalogPageSkeleton, LoadingIndicator } from "./components/ui/RouteLoading";
 import { lazy, Suspense, useEffect } from "react";
 import { loadProductRange } from "./config/catalog";
 import { FootprintRouteTracker } from "./hooks/useFootprintTracker";
@@ -145,25 +146,21 @@ function ScrollHandler() {
 // ============================================
 
 function PageLoader() {
-  const catalog = useLocation().pathname.replace(/\/$/, "") === "/products";
+  const { pathname } = useLocation();
+  if (pathname.replace(/\/$/, "") === "/products") return <CatalogPageSkeleton />;
   return (
-    <div role="status" aria-label={catalog ? "Loading product catalog" : "Loading page"} className="min-h-screen bg-[#FFFDF9] px-6 py-12">
+    <div className="min-h-screen bg-[#FFFDF9] px-6 py-12">
+      <LoadingIndicator />
       <div aria-hidden="true" className="mx-auto max-w-7xl space-y-6 motion-safe:animate-pulse">
         <div className="h-8 w-1/3 rounded bg-stone-200" />
         <div className="h-5 w-1/2 rounded bg-stone-100" />
-        {catalog && <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }, (_, index) => <div key={index} className="aspect-square rounded-xl bg-stone-100" />)}
-        </div>}
       </div>
     </div>
   );
 }
 
-// ============================================
-// APP
-// ============================================
-
 function App() {
+  const { pathname } = useLocation();
   return (
     <div
       className="
@@ -187,7 +184,8 @@ function App() {
           LAZY PAGE LOADING
           ============================================ */}
 
-      <Suspense fallback={<PageLoader />}>
+      <div key={pathname} aria-hidden="true" className="route-arrival" />
+      <Suspense key={`route-${pathname}`} fallback={<PageLoader />}>
         <Routes>
 
           {/* ============================================

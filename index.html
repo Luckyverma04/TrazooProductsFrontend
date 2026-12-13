@@ -127,6 +127,16 @@
         ]
       }
     </script>
+    <!-- Visible before the React bundle mounts, including generated SEO pages. -->
+    <style>
+      #root:empty::before, #root > h1:only-child::before {
+        content: "";
+        position: fixed;
+        inset: 0 0 auto;
+        height: 3px;
+        background: #e96217;
+      }
+    </style>
   </head>
 
   <body>
