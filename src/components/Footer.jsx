@@ -95,16 +95,16 @@ const Footer = () => {
 
               {/* Social Icons */}
               <div className="flex gap-3">
-                {SOCIAL_LINKS.map(({ href, label, Icon: ICON_COMPONENT }) => (
+                {SOCIAL_LINKS.map((social) => (
                   <a
-                    key={label}
-                    href={href}
+                    key={social.label}
+                    href={social.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={label}
+                    aria-label={social.label}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-[#2A1E17] text-[#F36F21] transition-[background-color,color] duration-200 hover:bg-[#B84D0D] hover:text-white"
                   >
-                    <ICON_COMPONENT
+                    <social.Icon
                       size={15}
                       strokeWidth={1.8}
                       aria-hidden="true"

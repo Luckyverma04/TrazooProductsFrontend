@@ -1,3 +1,4 @@
+import { LeadScore, ScoreFilter } from "../LeadScore";
 import { useEffect, useState } from "react";
 import API from "../../config/api";
 
@@ -13,15 +14,14 @@ function useJourneyQuery(url, refresh) {
   const [state, setState] = useState({});
   useEffect(() => {
     const controller = new AbortController();
-    setState({ url });
     API.get(url, { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setState({ url, data });
+      if (!controller.signal.aborted) setState({ url, refresh, data });
     }).catch(error => {
-      if (!controller.signal.aborted) setState({ url, error: error.response?.data?.message || "Could not load visits. Please retry." });
+      if (!controller.signal.aborted) setState({ url, refresh, error: error.response?.data?.message || "Could not load visits. Please retry." });
     });
     return () => controller.abort();
   }, [url, refresh]);
-  return state.url === url ? state : {};
+  return state.url === url && state.refresh === refresh ? state : {};
 }
 
 export function Journey({ id, onClose }) {
@@ -31,6 +31,7 @@ export function Journey({ id, onClose }) {
   return <section className="mt-5 rounded-xl border border-orange-200 bg-orange-50/30 p-4" aria-label="Guest journey">
     <div className="flex justify-between gap-4"><h4 className="font-bold">Guest journey</h4><button onClick={onClose} className={buttonClass}>Close journey</button></div>
     {error ? <p role="alert">{error} <button onClick={() => setRetry(retry + 1)}>Retry</button></p> : !data ? <p role="status">Loading activity…</p> : <>
+      <LeadScore lead={data.session} details />
       <p className="mt-2 font-medium">{data.session.leadEmails?.join(", ") || "Anonymous guest"}</p>
       <p className="break-all text-xs text-gray-600">Session {id} · {duration(data.session.totalTimeSeconds)} on site · Last activity {dateLabel(data.session.updatedAt)}</p>
       {data.session.submissions?.length > 0 && <details className="mt-3"><summary>Linked requests ({data.session.submissions.length})</summary><ul>{data.session.submissions.map(item => <li key={item.recordId} className="break-all text-sm">{item.kind} · {item.email} · {item.recordId}</li>)}</ul></details>}
@@ -64,6 +65,7 @@ export default function GuestJourneys({ range, updatedAt }) {
     <h3 className="text-lg font-bold">Recent visitor session timelines</h3>
     <p className="mt-1 text-sm text-gray-600">Search all guest visits in the selected last-activity range. Dates use UTC. Each page shows up to 10 visits.</p>
     <form className="my-4 grid gap-3 sm:grid-cols-3" onSubmit={e => { e.preventDefault(); apply(draft); }}>
+      <ScoreFilter priority={false} value={draft.temperature || ""} onChange={temperature => setDraft({ ...draft, temperature })} />
       {Object.entries(fields).map(([key, label]) => <label key={key} className="text-xs font-medium">{label}<input {...input(key)} type={["from", "to"].includes(key) ? "date" : "search"} /></label>)}
       <label className="text-xs font-medium">Session status<select {...input("status")}><option value="">All visits</option><option value="linked">Linked to email</option><option value="anonymous">No email</option><option value="active">Active</option><option value="ended">Ended</option></select></label>
       <label className="text-xs font-medium">Lead status<select {...input("leadStatus")}><option value="">All lead statuses</option>{["PENDING","ACTIVE","CONFIRMED","COMPLETED","CANCELLED","NEW","CONTACTED","QUOTED","WON","LOST"].map(status => <option key={status} value={status}>{status.charAt(0) + status.slice(1).toLowerCase()}</option>)}</select></label>
@@ -75,7 +77,7 @@ export default function GuestJourneys({ range, updatedAt }) {
       <p className="mb-2 text-sm font-semibold">{data.total} matching visits</p>
       {!data.rows.length && <p className="py-4 text-sm">No visits on this page. Clear the filters or widen the date range.</p>}
       <ul className="divide-y">{data.rows.map(row => <li key={row.sessionId}><button aria-expanded={selected === row.sessionId} onClick={() => setSelected(selected === row.sessionId ? null : row.sessionId)} className="flex w-full flex-wrap justify-between gap-2 py-3 text-left text-sm">
-        <span className="font-semibold">{row.leadEmails?.join(", ") || "Anonymous guest"}</span><span>{dateLabel(row.updatedAt)} · {duration(row.totalTimeSeconds)} · View journey</span>
+        <LeadScore lead={row} /><span className="font-semibold">{row.leadEmails?.join(", ") || "Anonymous guest"}</span><span>{dateLabel(row.updatedAt)} · {duration(row.totalTimeSeconds)} · View journey</span>
       </button></li>)}</ul>
       <nav aria-label="Visit pages" className="mt-3 flex flex-wrap items-center gap-2"><button className={buttonClass} disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</button>
         {[...new Set([1, page - 1, page, page + 1, pages])].filter(n => n > 0 && n <= pages).sort((a,b) => a-b).map(n => <button key={n} aria-current={n === page ? "page" : undefined} className={buttonClass} disabled={n === page} onClick={() => changePage(n)}>{n}</button>)}

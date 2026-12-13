@@ -1,3 +1,4 @@
+import { LeadScore, ScoreFilter } from "../../components/LeadScore";
 import useLatestRequest from "../../hooks/useLatestRequest";
 import { Journey } from "../../components/admin/GuestJourneys";
 import AdminUsersTab from "../../components/admin/AdminUsersTab";
@@ -174,6 +175,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
   });
 
   // Enquiries CRM state
+  const [temperature, setTemperature] = useState("");
   const [enquiries, setEnquiries] = useState([]);
   const [enquirySearch, setEnquirySearch] = useState("");
   const [assignedFilter, setAssignedFilter] = useState("");
@@ -205,6 +207,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
 
   const handleSelectTab = useCallback(
     (tabId) => {
+      setTemperature("");
       setActiveTab(tabId);
       setSearchParams({ tab: tabId }, { replace: true });
     },
@@ -280,7 +283,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
       const signal = beginRequest("Enquiries");
       setLoadingEnquiries(true);
       try {
-        const params = { page, limit: 20 };
+        const params = { page, limit: 20, temperature };
         if (search) params.search = search;
         if (assigned) params.assigned = assigned;
         if (dateFilter && dateFilter !== "all") params.dateFilter = dateFilter;
@@ -298,7 +301,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
         if (!signal.aborted) setLoadingEnquiries(false);
       }
     },
-    [beginRequest, enquiryDateFilter, enquiryCustomStart, enquiryCustomEnd]
+    [beginRequest, temperature, enquiryDateFilter, enquiryCustomStart, enquiryCustomEnd]
   );
 
   const fetchKitEnquiries = useCallback(
@@ -314,7 +317,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
       const signal = beginRequest("KitEnquiries");
       setLoadingKits(true);
       try {
-        const params = { page, limit: 20 };
+        const params = { page, limit: 20, temperature };
         if (search) params.search = search;
         if (requestType) params.requestType = requestType;
         if (status) params.status = status;
@@ -333,7 +336,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
         if (!signal.aborted) setLoadingKits(false);
       }
     },
-    [beginRequest, kitDateFilter, kitCustomStart, kitCustomEnd]
+    [beginRequest, temperature, kitDateFilter, kitCustomStart, kitCustomEnd]
   );
 
   const fetchProposals = useCallback(
@@ -341,7 +344,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
       const signal = beginRequest("Proposals");
       setLoadingProposals(true);
       try {
-        const params = {};
+        const params = { temperature };
         if (dateFilter && dateFilter !== "all") params.dateFilter = dateFilter;
         if (customStart) params.startDate = customStart;
         if (customEnd) params.endDate = customEnd;
@@ -355,7 +358,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
         if (!signal.aborted) setLoadingProposals(false);
       }
     },
-    [beginRequest, proposalDateFilter, proposalCustomStart, proposalCustomEnd]
+    [beginRequest, temperature, proposalDateFilter, proposalCustomStart, proposalCustomEnd]
   );
 
   // Auth guard & initial dashboard bootstrap
@@ -708,9 +711,34 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
             })}
           </div>
 
+          {["enquiries", "kits", "proposals"].includes(activeTab) && (
+            <div className="mb-4"><ScoreFilter value={temperature} onChange={setTemperature} /></div>
+          )}
+
           {/* ===== OVERVIEW TAB ===== */}
           {activeTab === "overview" && (
             <div className="space-y-6">
+              {overviewData?.hotLeads && (
+                <section className="flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950">
+                  <div className="mr-auto">
+                    <h2 className="font-bold">Hot leads / Priority follow-up</h2>
+                    <p className="text-xs">70+ points across all dates. Open enquiries, open kits and all hot proposals.</p>
+                  </div>
+                  {Object.entries(overviewData.hotLeads).map(([tab, count]) => (
+                    <button key={tab} className="rounded-lg border border-orange-200 bg-white px-3 py-2 font-semibold capitalize" onClick={() => {
+                      handleSelectTab(tab);
+                      setTemperature("Priority");
+                      if (tab === "enquiries") {
+                        setEnquirySearch(""); setAssignedFilter(""); setEnquiryDateFilter("all");
+                      } else if (tab === "kits") {
+                        setKitSearch(""); setKitTypeFilter(""); setKitStatusFilter(""); setKitDateFilter("all");
+                      } else {
+                        setProposalSearch(""); setProposalDateFilter("all");
+                      }
+                    }}>{count} {tab}</button>
+                  ))}
+                </section>
+              )}
               {/* Primary Unified CRM KPIs */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
@@ -788,6 +816,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                         className="flex items-center justify-between gap-2 rounded-xl border border-gray-200 p-2.5 text-xs hover:bg-gray-50 cursor-pointer"
                       >
                         <div className="min-w-0">
+                          <LeadScore lead={enq} />
                           <p className="font-semibold text-gray-900 truncate">
                             {enq.fullName}{" "}
                             <span className="font-normal text-gray-500">
@@ -812,6 +841,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                         className="flex items-center justify-between gap-2 rounded-xl border border-gray-200 p-2.5 text-xs hover:bg-gray-50 cursor-pointer"
                       >
                         <div className="min-w-0">
+                          <LeadScore lead={kit} />
                           <p className="font-semibold text-gray-900 truncate">
                             {kit.name || kit.email || "Kit Enquiry"}
                           </p>
@@ -832,6 +862,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                         className="flex items-center justify-between gap-2 rounded-xl border border-gray-200 p-2.5 text-xs hover:bg-gray-50 cursor-pointer"
                       >
                         <div className="min-w-0">
+                          <LeadScore lead={prop} />
                           <p className="font-semibold text-gray-900 truncate">
                             {prop.name} {prop.company ? `(${prop.company})` : ""}
                           </p>
@@ -961,6 +992,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                           onClick={() => detailsRef.current?.open("enquiry", lead)}
                         >
                           <td className="py-3 pr-3">
+                            <LeadScore lead={lead} />
                             <p className="font-semibold text-gray-900">{lead.fullName}</p>
                             <p className="text-xs text-gray-500">{lead.finalStatus?.replaceAll("_", " ")}{lead.guestSessionId && " · Journey available"}</p>
                             <p className="text-xs font-medium text-gray-700">Submitted At: {formatDateTime(lead.createdAt)}</p>
@@ -1152,6 +1184,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                           onClick={() => detailsRef.current?.open("kit", kit)}
                         >
                           <td className="py-3 pr-3">
+                            <LeadScore lead={kit} />
                             <p className="font-semibold text-gray-900">{kit.name || "—"}</p>
                             <p className="text-xs text-gray-500">
                               {kit.phone} {kit.email ? `· ${kit.email}` : ""}
@@ -1303,6 +1336,7 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
                           onClick={() => detailsRef.current?.open("proposal", prop)}
                         >
                           <td className="py-3 pr-3">
+                            <LeadScore lead={prop} />
                             <p className="font-semibold text-gray-900">{prop.name}</p>
                             <p className="text-xs text-gray-500">
                               {prop.phone} &middot; {prop.email}
@@ -1575,6 +1609,7 @@ function DetailDrawers({ ref, enquiries, kitEnquiries, proposals, updatingStatus
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <div className="grid gap-3">
+                <LeadScore lead={enquiryDetailDrawer || kitDetailDrawer || proposalDetailDrawer} details />
                 {linkedJourney}
                   <div><p className="text-xs text-gray-500">Name</p><p className="font-medium text-gray-900">{enquiryDetailDrawer.fullName}</p></div>
                 <div><p className="text-xs text-gray-500">Email</p><p className="font-medium text-gray-900">{enquiryDetailDrawer.email || "—"}</p></div>
@@ -1625,6 +1660,7 @@ function DetailDrawers({ ref, enquiries, kitEnquiries, proposals, updatingStatus
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <div className="grid gap-3">
+                <LeadScore lead={enquiryDetailDrawer || kitDetailDrawer || proposalDetailDrawer} details />
                 {linkedJourney}
                   <div><p className="text-xs text-gray-500">Name</p><p className="font-medium text-gray-900">{kitDetailDrawer.name || "—"}</p></div>
                 <div><p className="text-xs text-gray-500">Email</p><p className="font-medium text-gray-900">{kitDetailDrawer.email || "—"}</p></div>
@@ -1657,6 +1693,7 @@ function DetailDrawers({ ref, enquiries, kitEnquiries, proposals, updatingStatus
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <div className="grid gap-3">
+                <LeadScore lead={enquiryDetailDrawer || kitDetailDrawer || proposalDetailDrawer} details />
                 {linkedJourney}
                   <div><p className="text-xs text-gray-500">Name</p><p className="font-medium text-gray-900">{proposalDetailDrawer.name}</p></div>
                 <div><p className="text-xs text-gray-500">Email</p><p className="font-medium text-gray-900">{proposalDetailDrawer.email}</p></div>

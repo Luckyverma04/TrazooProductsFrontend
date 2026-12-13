@@ -32,7 +32,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { Turntable, StudioStatus } from "./StudioFX";
+
 import { useFootprintTracker } from "../../hooks/useFootprintTracker";
 
 /* ============================================================
@@ -324,10 +324,7 @@ function useSurfaceBrandTexture({ mode, text, logoUrl, color, aspect }) {
   const height = Math.max(220, Math.round(1024 / Math.max(0.4, aspect || 1)));
   const [texture, setTexture] = useState(null);
   useEffect(() => {
-    if (mode === "none") {
-      setTexture(null);
-      return;
-    }
+    if (mode === "none") return;
     const key = JSON.stringify([height, mode, text, logoUrl, color]);
     let entry = brandTextures.get(key);
     if (!entry) {
@@ -342,8 +339,10 @@ function useSurfaceBrandTexture({ mode, text, logoUrl, color, aspect }) {
       brandTextures.set(key, entry);
     }
     entry.users++;
-    setTexture(entry.map);
+    let active = true;
+    queueMicrotask(() => { if (active) setTexture({ key, map: entry.map }); });
     return () => {
+      active = false;
       if (--entry.users === 0) {
         entry.cancel?.();
         entry.map.dispose();
@@ -351,7 +350,7 @@ function useSurfaceBrandTexture({ mode, text, logoUrl, color, aspect }) {
       }
     };
   }, [height, mode, text, logoUrl, color]);
-  return texture;
+  return texture?.key === JSON.stringify([height, mode, text, logoUrl, color]) ? texture.map : null;
 }
 
 function SurfaceBrandDecal({ slot, brand, isSoft = false }) {

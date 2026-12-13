@@ -40,21 +40,15 @@ export function Turntable({ progress }) {
 
 /* Scan sweep + status card, replayed whenever `signature` changes. */
 export function StudioStatus({ signature, finishName, mark }) {
-  const [busy, setBusy] = useState(true);
-  const timeoutRef = useRef(null);
-  const prevSignatureRef = useRef(signature);
+  return <StatusAnimation key={signature} signature={signature} finishName={finishName} mark={mark} />;
+}
 
+function StatusAnimation({ signature, finishName, mark }) {
+  const [busy, setBusy] = useState(true);
   useEffect(() => {
-    if (prevSignatureRef.current !== signature) {
-      setBusy(true);
-      prevSignatureRef.current = signature;
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      timeoutRef.current = setTimeout(() => setBusy(false), 900);
-    }
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, [signature]);
+    const timer = setTimeout(() => setBusy(false), 900);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <>

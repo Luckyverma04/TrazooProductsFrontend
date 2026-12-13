@@ -7,7 +7,7 @@ import { preloadCatalogLink } from "../config/catalog";
 export default function MobileNav({ links, onClose, onNavigate, onEnquireClick, onLogout }) {
   const dialog = useRef(null);
   const close = useRef(onClose);
-  close.current = onClose;
+  useEffect(() => { close.current = onClose; }, [onClose]);
   useEffect(() => {
     const panel = dialog.current;
     const trigger = document.activeElement;
