@@ -61,7 +61,7 @@ const ProductCard = memo(({ product, priority = false, isInPackage, onQuickView,
       </button>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+      <div className="flex min-h-[18rem] flex-1 flex-col p-3.5 sm:p-4">
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-orange-600 truncate">
             {product.category}
