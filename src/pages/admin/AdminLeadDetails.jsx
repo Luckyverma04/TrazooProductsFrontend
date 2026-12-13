@@ -22,7 +22,7 @@ const AdminLeadDetails = () => {
     comment: "",
   });
 
-  const [quickActionLoading, setQuickActionLoading] = useState(false);
+
 
   // ─────────────────────────────────────────────
   // INITIAL LOAD  – parallel fetch of enquiry + users
@@ -35,7 +35,7 @@ const AdminLeadDetails = () => {
         // ✅ FIXED: Use /api/enquiry for leads (NOT /api/kit-enquiry)
         const [leadRes, usersRes] = await Promise.all([
           API.get(`/api/enquiry/${leadId}`),
-          API.get("/api/auth/all"),
+          API.get("/api/auth/all", { params: { role: "associate", limit: 100 } }),
         ]);
 
         // ✅ FIXED: backend returns { success, enquiry }
@@ -53,7 +53,7 @@ const AdminLeadDetails = () => {
 
         // Filter out admin
         const customers = allUsers.filter(
-          (user) => user.role?.toLowerCase() !== "admin"
+          (user) => user.role?.toLowerCase() === "associate"
         );
         setAllAssociates(customers);
 
@@ -139,48 +139,6 @@ const AdminLeadDetails = () => {
     } finally {
       setUpdatingStatus(false);
     }
-  };
-
-  // ─────────────────────────────────────────────
-  // QUICK-ACTION BUTTONS  –  PATCH (status only)
-  // ─────────────────────────────────────────────
-  const handleQuickStatusUpdate = async (newStatus) => {
-    if (quickActionLoading) return;
-
-    const confirmMessage = {
-      ACTIVE: "Mark this enquiry as ACTIVE (contacted)?",
-      CONFIRMED: "Mark this enquiry as CONFIRMED (contacted successfully)?",
-      COMPLETED: "Mark this enquiry as COMPLETED?",
-      CANCELLED: "Cancel this enquiry? This cannot be undone.",
-    };
-
-    if (!window.confirm(confirmMessage[newStatus] || "Update enquiry status?")) {
-      return;
-    }
-
-    setQuickActionLoading(true);
-    try {
-      // ✅ FIXED: Use /api/enquiry/:id/status for leads (backend uses PUT)
-      const response = await API.put(`/api/enquiry/${leadId}/status`, {
-        status: newStatus,
-      });
-
-      console.log("Update response:", response.data);
-      alert(`Enquiry status updated to ${newStatus} successfully!`);
-      fetchLead();
-    } catch (error) {
-      console.error("Error updating status:", error);
-      const errorMsg =
-        error.response?.data?.message || "Failed to update status. Please try again.";
-      alert(`Error: ${errorMsg}`);
-    } finally {
-      setQuickActionLoading(false);
-    }
-  };
-
-  // "Contact via Email" just marks as ACTIVE for now
-  const handleContactViaEmail = () => {
-    handleQuickStatusUpdate("ACTIVE");
   };
 
   // ─────────────────────────────────────────────
@@ -413,87 +371,6 @@ const AdminLeadDetails = () => {
                 </div>
               </div>
             </div>
-
-            {/* Quick Actions */}
-            {/* <div className="bg-gradient-to-br from-pink-50 to-purple-50 rounded-xl shadow-lg p-6 border-2 border-pink-200">
-              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                <svg className="w-5 h-5 mr-2 text-pink-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                Quick Actions
-              </h2>
-
-              <div className="space-y-2">
-                <button
-                  onClick={handleContactViaEmail}
-                  disabled={quickActionLoading || lead.status === "CANCELLED"}
-                  className={`w-full py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2 ${
-                    quickActionLoading || lead.status === "CANCELLED"
-                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                      : "bg-gradient-to-r from-pink-500 to-pink-600 text-white hover:shadow-lg"
-                  }`}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                  </svg>
-                  Contact via Email
-                </button>
-
-                <button
-                  onClick={() => handleQuickStatusUpdate("CONFIRMED")}
-                  disabled={quickActionLoading || lead.status === "CANCELLED"}
-                  className={`w-full py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2 ${
-                    quickActionLoading || lead.status === "CANCELLED"
-                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                      : "bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:shadow-lg"
-                  }`}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  Mark as Contacted
-                </button>
-
-                <button
-                  onClick={() => handleQuickStatusUpdate("COMPLETED")}
-                  disabled={quickActionLoading || lead.status === "CANCELLED"}
-                  className={`w-full py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2 ${
-                    quickActionLoading || lead.status === "CANCELLED"
-                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                      : "bg-gradient-to-r from-green-500 to-green-600 text-white hover:shadow-lg"
-                  }`}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  Mark as Completed
-                </button>
-
-                <button
-                  onClick={() => handleQuickStatusUpdate("CANCELLED")}
-                  disabled={quickActionLoading || lead.status === "CANCELLED"}
-                  className={`w-full py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2 ${
-                    quickActionLoading || lead.status === "CANCELLED"
-                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                      : "bg-gradient-to-r from-red-500 to-red-600 text-white hover:shadow-lg"
-                  }`}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                  {lead.status === "CANCELLED" ? "Cancelled" : "Cancel Enquiry"}
-                </button>
-
-                {quickActionLoading && (
-                  <div className="text-center text-sm text-gray-600 mt-2">
-                    <svg className="animate-spin w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    Updating...
-                  </div>
-                )}
-              </div>
-            </div> */}
 
             {/* Assigned Associate / Pending Assignment */}
             {lead.assignedTo ? (
@@ -834,7 +711,7 @@ const AdminLeadDetails = () => {
                 )}
 
                 {!loadingAssociates && allAssociates.length === 0 && (
-                  <p className="text-sm text-red-600 mt-2">⚠️ No users found. Please create user accounts first.</p>
+                  <p className="text-sm text-red-600 mt-2">⚠️ Assign the associate role in Users first.</p>
                 )}
               </div>
 

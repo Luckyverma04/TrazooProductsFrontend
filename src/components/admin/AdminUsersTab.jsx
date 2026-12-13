@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, useRef, useEffect } from "react";
 import { Search, User, Lock, X, Loader2, Key, Trash2 } from "lucide-react";
 import API, { apiCache } from "../../config/api";
 import storageUtils from "../../utils/storageUtils";
@@ -287,24 +287,44 @@ function AdminUsersTab({ admin, setAdmin, allUsers, setAllUsers, loadingUsers, f
 
 // ===== USER MANAGEMENT MODALS =====
 
+function UserDialog({ children, onClose, loading }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const element = dialog.current;
+    const previous = document.activeElement;
+    element.showModal();
+    return () => {
+      element.close();
+      if (previous?.isConnected) previous.focus();
+    };
+  }, []);
+  return (
+    <dialog ref={dialog} aria-labelledby="user-dialog-title"
+      className="m-auto w-full max-w-md rounded-2xl p-0 backdrop:bg-black/60"
+      onCancel={event => { event.preventDefault(); if (!loading) onClose(); }}>
+      {children}
+    </dialog>
+  );
+}
+
 const EditUserModal = memo(function EditUserModal({ user, protectRole, formData, onClose, onChange, onSave, loading }) {
   if (!user) return null;
   return (
-    <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50 p-4">
+    <UserDialog loading={loading} onClose={onClose}>
       <div className="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
         <div className="flex justify-between items-center p-5 border-b bg-[#0F172A] text-white">
-          <h2 className="text-lg font-bold flex items-center gap-2">
+          <h2 id="user-dialog-title" className="text-lg font-bold flex items-center gap-2">
             <User size={20} className="text-[#F36F21]" />
             Edit User Details
           </h2>
-          <button onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
+          <button disabled={loading} aria-label="Close dialog" onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
             <X size={20} />
           </button>
         </div>
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Full Name</label>
-            <input
+            <label htmlFor="account-full-name" className="block text-sm font-medium text-gray-900 mb-1.5">Full Name</label>
+            <input id="account-full-name"
               type="text"
               value={formData.name}
               onChange={(e) => onChange({ ...formData, name: e.target.value })}
@@ -312,8 +332,8 @@ const EditUserModal = memo(function EditUserModal({ user, protectRole, formData,
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Email</label>
-            <input
+            <label htmlFor="account-email" className="block text-sm font-medium text-gray-900 mb-1.5">Email</label>
+            <input id="account-email"
               type="email"
               value={formData.email}
               onChange={(e) => onChange({ ...formData, email: e.target.value })}
@@ -321,18 +341,19 @@ const EditUserModal = memo(function EditUserModal({ user, protectRole, formData,
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Role</label>
-            <select
+            <label htmlFor="account-role" className="block text-sm font-medium text-gray-900 mb-1.5">Role</label>
+            <select id="account-role"
               value={formData.role}
               onChange={(e) => onChange({ ...formData, role: e.target.value })}
               className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:border-[#DF4607] focus:outline-none focus:ring-1 focus:ring-[#DF4607]"
             >
               <option value="customer" disabled={protectRole}>Customer</option>
+              <option value="associate" disabled={protectRole}>Associate</option>
               <option value="admin">Admin</option>
             </select>
           </div>
           <div className="flex gap-3 pt-4">
-            <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
+            <button disabled={loading} onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
               Cancel
             </button>
             <button onClick={onSave} disabled={loading} className="flex-1 px-4 py-2.5 bg-[#DF4607] text-white rounded-lg font-semibold hover:bg-[#C93E05] transition disabled:opacity-50">
@@ -341,29 +362,29 @@ const EditUserModal = memo(function EditUserModal({ user, protectRole, formData,
           </div>
         </div>
       </div>
-    </div>
+    </UserDialog>
   );
 });
 
 const ResetPasswordModal = memo(function ResetPasswordModal({ user, formData, onClose, onChange, onSave, loading }) {
   if (!user) return null;
   return (
-    <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50 p-4">
+    <UserDialog loading={loading} onClose={onClose}>
       <div className="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
         <div className="flex justify-between items-center p-5 border-b bg-[#0F172A] text-white">
-          <h2 className="text-lg font-bold flex items-center gap-2">
+          <h2 id="user-dialog-title" className="text-lg font-bold flex items-center gap-2">
             <Key size={20} className="text-[#F36F21]" />
             Reset Password for {user.name}
           </h2>
-          <button onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
+          <button disabled={loading} aria-label="Close dialog" onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
             <X size={20} />
           </button>
         </div>
         <div className="p-6 space-y-4">
           <p className="text-sm text-gray-600">Enter a new password (min 6 characters).</p>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">New Password</label>
-            <input
+            <label htmlFor="account-new-password" className="block text-sm font-medium text-gray-900 mb-1.5">New Password</label>
+            <input id="account-new-password"
               type="password"
               value={formData.newPassword}
               onChange={(e) => onChange({ ...formData, newPassword: e.target.value })}
@@ -372,8 +393,8 @@ const ResetPasswordModal = memo(function ResetPasswordModal({ user, formData, on
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Confirm Password</label>
-            <input
+            <label htmlFor="account-confirm-password" className="block text-sm font-medium text-gray-900 mb-1.5">Confirm Password</label>
+            <input id="account-confirm-password"
               type="password"
               value={formData.confirmPassword}
               onChange={(e) => onChange({ ...formData, confirmPassword: e.target.value })}
@@ -382,7 +403,7 @@ const ResetPasswordModal = memo(function ResetPasswordModal({ user, formData, on
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
+            <button disabled={loading} onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
               Cancel
             </button>
             <button onClick={onSave} disabled={loading} className="flex-1 px-4 py-2.5 bg-[#DF4607] text-white rounded-lg font-semibold hover:bg-[#C93E05] transition disabled:opacity-50">
@@ -391,21 +412,21 @@ const ResetPasswordModal = memo(function ResetPasswordModal({ user, formData, on
           </div>
         </div>
       </div>
-    </div>
+    </UserDialog>
   );
 });
 
 const DeleteConfirmModal = memo(function DeleteConfirmModal({ user, onClose, onConfirm, loading }) {
   if (!user) return null;
   return (
-    <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50 p-4">
+    <UserDialog loading={loading} onClose={onClose}>
       <div className="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
         <div className="flex justify-between items-center p-5 border-b bg-red-600 text-white">
-          <h2 className="text-lg font-bold flex items-center gap-2">
+          <h2 id="user-dialog-title" className="text-lg font-bold flex items-center gap-2">
             <Trash2 size={20} />
             Delete User
           </h2>
-          <button onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
+          <button disabled={loading} aria-label="Close dialog" onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
             <X size={20} />
           </button>
         </div>
@@ -418,7 +439,7 @@ const DeleteConfirmModal = memo(function DeleteConfirmModal({ user, onClose, onC
             </div>
           </div>
           <div className="flex gap-3">
-            <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
+            <button disabled={loading} onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
               Cancel
             </button>
             <button onClick={onConfirm} disabled={loading} className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition disabled:opacity-50">
@@ -427,27 +448,27 @@ const DeleteConfirmModal = memo(function DeleteConfirmModal({ user, onClose, onC
           </div>
         </div>
       </div>
-    </div>
+    </UserDialog>
   );
 });
 
 const AdminProfileModal = memo(function AdminProfileModal({ formData, onClose, onChange, onSave, loading }) {
   return (
-    <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50 p-4">
+    <UserDialog loading={loading} onClose={onClose}>
       <div className="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
         <div className="flex justify-between items-center p-5 border-b bg-[#0F172A] text-white">
-          <h2 className="text-lg font-bold flex items-center gap-2">
+          <h2 id="user-dialog-title" className="text-lg font-bold flex items-center gap-2">
             <User size={20} className="text-[#F36F21]" />
             My Profile
           </h2>
-          <button onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
+          <button disabled={loading} aria-label="Close dialog" onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
             <X size={20} />
           </button>
         </div>
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Full Name</label>
-            <input
+            <label htmlFor="account-full-name" className="block text-sm font-medium text-gray-900 mb-1.5">Full Name</label>
+            <input id="account-full-name"
               type="text"
               value={formData.name}
               onChange={(e) => onChange({ ...formData, name: e.target.value })}
@@ -455,8 +476,8 @@ const AdminProfileModal = memo(function AdminProfileModal({ formData, onClose, o
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Email</label>
-            <input
+            <label htmlFor="account-email" className="block text-sm font-medium text-gray-900 mb-1.5">Email</label>
+            <input id="account-email"
               type="email"
               value={formData.email}
               onChange={(e) => onChange({ ...formData, email: e.target.value })}
@@ -464,7 +485,7 @@ const AdminProfileModal = memo(function AdminProfileModal({ formData, onClose, o
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
+            <button disabled={loading} onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
               Cancel
             </button>
             <button onClick={onSave} disabled={loading} className="flex-1 px-4 py-2.5 bg-[#DF4607] text-white rounded-lg font-semibold hover:bg-[#C93E05] transition disabled:opacity-50">
@@ -473,28 +494,28 @@ const AdminProfileModal = memo(function AdminProfileModal({ formData, onClose, o
           </div>
         </div>
       </div>
-    </div>
+    </UserDialog>
   );
 });
 
 const ChangePasswordModal = memo(function ChangePasswordModal({ formData, onClose, onChange, onSave, loading }) {
   return (
-    <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50 p-4">
+    <UserDialog loading={loading} onClose={onClose}>
       <div className="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
         <div className="flex justify-between items-center p-5 border-b bg-[#0F172A] text-white">
-          <h2 className="text-lg font-bold flex items-center gap-2">
+          <h2 id="user-dialog-title" className="text-lg font-bold flex items-center gap-2">
             <Lock size={20} className="text-[#F36F21]" />
             Change Password
           </h2>
-          <button onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
+          <button disabled={loading} aria-label="Close dialog" onClick={onClose} className="hover:bg-white/15 p-2 rounded-full transition">
             <X size={20} />
           </button>
         </div>
         <div className="p-6 space-y-4">
           <p className="text-sm text-gray-600">Your current password is required to change your password.</p>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Current Password</label>
-            <input
+            <label htmlFor="account-current-password" className="block text-sm font-medium text-gray-900 mb-1.5">Current Password</label>
+            <input id="account-current-password"
               type="password"
               value={formData.currentPassword}
               onChange={(e) => onChange({ ...formData, currentPassword: e.target.value })}
@@ -503,8 +524,8 @@ const ChangePasswordModal = memo(function ChangePasswordModal({ formData, onClos
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">New Password</label>
-            <input
+            <label htmlFor="account-new-password" className="block text-sm font-medium text-gray-900 mb-1.5">New Password</label>
+            <input id="account-new-password"
               type="password"
               value={formData.newPassword}
               onChange={(e) => onChange({ ...formData, newPassword: e.target.value })}
@@ -513,8 +534,8 @@ const ChangePasswordModal = memo(function ChangePasswordModal({ formData, onClos
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-900 mb-1.5">Confirm New Password</label>
-            <input
+            <label htmlFor="account-confirm-new-password" className="block text-sm font-medium text-gray-900 mb-1.5">Confirm New Password</label>
+            <input id="account-confirm-new-password"
               type="password"
               value={formData.confirmPassword}
               onChange={(e) => onChange({ ...formData, confirmPassword: e.target.value })}
@@ -523,7 +544,7 @@ const ChangePasswordModal = memo(function ChangePasswordModal({ formData, onClos
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
+            <button disabled={loading} onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition">
               Cancel
             </button>
             <button onClick={onSave} disabled={loading} className="flex-1 px-4 py-2.5 bg-[#DF4607] text-white rounded-lg font-semibold hover:bg-[#C93E05] transition disabled:opacity-50">
@@ -532,7 +553,7 @@ const ChangePasswordModal = memo(function ChangePasswordModal({ formData, onClos
           </div>
         </div>
       </div>
-    </div>
+    </UserDialog>
   );
 });
 

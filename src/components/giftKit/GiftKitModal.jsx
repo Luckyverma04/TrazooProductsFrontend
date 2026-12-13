@@ -38,7 +38,7 @@ const GiftKitModal = ({ isOpen, onClose }) => {
           userDetails: res.data.user,
         }));
       } catch {
-        console.log("Guest user");
+        // Guests can still submit contact details.
       }
     };
 
@@ -49,7 +49,7 @@ const GiftKitModal = ({ isOpen, onClose }) => {
      STEP 1: BUDGET
   ====================== */
   const handleBudgetSubmit = async (budget, quantity) => {
-    const res = await API.get(`/api/kit/suggestions?budget=${budget}`);
+    const res = await API.get(`/api/kit/suggestions?budget=${budget}&quantity=${quantity}`);
 
     setKitData((prev) => ({
       ...prev,

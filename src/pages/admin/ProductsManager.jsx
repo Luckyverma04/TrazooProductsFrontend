@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Package,
@@ -42,6 +42,9 @@ const STATUS_OPTIONS = [
 
 const ProductsManager = () => {
   const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [revision, setRevision] = useState(0);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -80,51 +83,38 @@ const ProductsManager = () => {
         navigate("/auth");
         return;
       }
-      fetchProducts();
-    } catch (e) {
-      console.error("Error parsing user data:", e);
-      storageUtils.clear();
-      navigate("/auth");
+    } catch {
+      storageUtils.clearAuth();
+      navigate("/auth", { replace: true });
+      return;
     }
-  }, [navigate]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const params = { page, search: searchTerm, category: categoryFilter, status: statusFilter };
+        const { data } = await API.get("/api/products", { params, signal });
+        if (signal.aborted) return;
+        setProducts(data.products);
+        setTotalPages(data.totalPages);
+        if (page > data.totalPages) setPage(data.totalPages);
+      } catch {
+        if (!signal.aborted) alert("Failed to fetch products");
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }, searchTerm ? 200 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [navigate, page, searchTerm, categoryFilter, statusFilter, revision]);
 
-  const fetchProducts = async () => {
-    setLoading(true);
-    try {
-      // Use the admin endpoint that returns ALL products (active + inactive)
-      const response = await API.get("/api/products");
-      // Backend returns array directly for /api/products
-      const productsArray = Array.isArray(response.data) ? response.data : [];
-      setProducts(productsArray);
-    } catch (error) {
-      console.error("Error fetching products:", error);
-      alert("Failed to fetch products");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Filter products on frontend
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      const matchesSearch =
-        !searchTerm ||
-        product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.category?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.sku?.toLowerCase().includes(searchTerm.toLowerCase());
-
-      const matchesCategory = !categoryFilter || product.category === categoryFilter;
-      const matchesStatus =
-        !statusFilter ||
-        (statusFilter === "active" && product.isActive === true) ||
-        (statusFilter === "inactive" && product.isActive === false);
-
-      return matchesSearch && matchesCategory && matchesStatus;
-    });
-  }, [products, searchTerm, categoryFilter, statusFilter]);
+  const fetchProducts = useCallback(() => setRevision(value => value + 1), []);
 
   const clearFilters = () => {
+    setPage(1);
     setSearchTerm("");
     setCategoryFilter("");
     setStatusFilter("");
@@ -179,7 +169,7 @@ const ProductsManager = () => {
       submitData.append("minOrderQty", formData.minOrderQty || 20);
       submitData.append("customBrandingMOQ", formData.customBrandingMOQ || 0);
       submitData.append("brandingSupported", formData.brandingSupported);
-      submitData.append("budgetTags", JSON.stringify(formData.budgetTags));
+      submitData.append("budgetTags", JSON.stringify([...new Set(formData.budgetTags.map(Number).filter(Number.isFinite))]));
 
       if (imageFile) {
         submitData.append("productImage", imageFile);
@@ -187,19 +177,11 @@ const ProductsManager = () => {
 
       if (editingProduct) {
         // Update product
-        await API.put(`/api/products/${editingProduct._id}`, submitData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
+        await API.put(`/api/products/${editingProduct._id}`, submitData);
         alert("Product updated successfully!");
       } else {
         // Create product
-        await API.post("/api/products", submitData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
+        await API.post("/api/products", submitData);
         alert("Product created successfully!");
       }
 
@@ -316,7 +298,7 @@ const ProductsManager = () => {
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => { setPage(1); setSearchTerm(e.target.value); }}
                 placeholder="Search by name, SKU, category, description..."
                 className="w-full pl-10 pr-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none text-sm"
               />
@@ -342,7 +324,7 @@ const ProductsManager = () => {
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <select
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  onChange={(e) => { setPage(1); setCategoryFilter(e.target.value); }}
                   className="w-full pl-10 pr-10 py-2.5 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none text-sm bg-white appearance-none"
                 >
                   <option value="">All Categories</option>
@@ -358,7 +340,7 @@ const ProductsManager = () => {
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
                   className="w-full pl-10 pr-10 py-2.5 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none text-sm bg-white appearance-none"
                 >
                   {STATUS_OPTIONS.map((opt) => (
@@ -383,12 +365,19 @@ const ProductsManager = () => {
           </div>
         </div>
 
+        {totalPages > 1 && (
+          <nav aria-label="Product pages" className="flex items-center justify-end gap-4 py-4 text-sm">
+            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+            <span>Page {page} of {totalPages}</span>
+            <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</button>
+          </nav>
+        )}
         {/* PRODUCT GRID */}
         {loading && !showAddForm ? (
           <div className="flex justify-center items-center py-20">
             <Loader2 className="animate-spin text-purple-600" size={40} />
           </div>
-        ) : filteredProducts.length === 0 ? (
+        ) : products.length === 0 ? (
           <div className="bg-white rounded-xl shadow-lg p-10 text-center">
             <Package className="mx-auto text-gray-300 mb-4" size={64} />
             <p className="text-gray-500 text-lg">
@@ -407,7 +396,7 @@ const ProductsManager = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredProducts.map((product) => (
+            {products.map((product) => (
               <div
                 key={product._id}
                 className={`bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition ${
@@ -530,6 +519,7 @@ const ProductsManager = () => {
                 </h2>
                 <button
                   onClick={resetForm}
+                  aria-label="Close product editor"
                   className="hover:bg-white/20 p-2 rounded-full transition"
                 >
                   <X size={24} />
@@ -540,10 +530,10 @@ const ProductsManager = () => {
                 {/* Basic Info */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    <label htmlFor="account-product-name" className="block text-sm font-semibold text-gray-700 mb-2">
                       Product Name *
                     </label>
-                    <input
+                    <input id="account-product-name"
                       type="text"
                       name="name"
                       value={formData.name}
@@ -555,10 +545,10 @@ const ProductsManager = () => {
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    <label htmlFor="account-description" className="block text-sm font-semibold text-gray-700 mb-2">
                       Description *
                     </label>
-                    <textarea
+                    <textarea id="account-description"
                       name="description"
                       value={formData.description}
                       onChange={handleInputChange}
@@ -571,10 +561,10 @@ const ProductsManager = () => {
 
                   {/* ✅ UPDATED: Category dropdown with 11 categories */}
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    <label htmlFor="account-category" className="block text-sm font-semibold text-gray-700 mb-2">
                       Category *
                     </label>
-                    <select
+                    <select id="account-category"
                       name="category"
                       value={formData.category}
                       onChange={handleInputChange}
@@ -591,10 +581,10 @@ const ProductsManager = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    <label htmlFor="account-unit-price" className="block text-sm font-semibold text-gray-700 mb-2">
                       Unit Price (₹) *
                     </label>
-                    <input
+                    <input id="account-unit-price"
                       type="number"
                       name="unitPrice"
                       value={formData.unitPrice}
@@ -632,10 +622,10 @@ const ProductsManager = () => {
                     {formData.brandingSupported && (
                       <>
                         <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          <label htmlFor="account-branding-price" className="block text-sm font-semibold text-gray-700 mb-2">
                             Branding Price (₹)
                           </label>
-                          <input
+                          <input id="account-branding-price"
                             type="number"
                             name="brandingPrice"
                             value={formData.brandingPrice}
@@ -648,10 +638,10 @@ const ProductsManager = () => {
                         </div>
 
                         <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          <label htmlFor="account-custom-branding-moq" className="block text-sm font-semibold text-gray-700 mb-2">
                             Custom Branding MOQ
                           </label>
-                          <input
+                          <input id="account-custom-branding-moq"
                             type="number"
                             name="customBrandingMOQ"
                             value={formData.customBrandingMOQ}
@@ -672,10 +662,10 @@ const ProductsManager = () => {
                     Order Information
                   </h3>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    <label htmlFor="account-minimum-order-quantity" className="block text-sm font-semibold text-gray-700 mb-2">
                       Minimum Order Quantity
                     </label>
-                    <input
+                    <input id="account-minimum-order-quantity"
                       type="number"
                       name="minOrderQty"
                       value={formData.minOrderQty}
@@ -720,10 +710,10 @@ const ProductsManager = () => {
 
                 {/* Image Upload */}
                 <div className="border-t pt-4">
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label htmlFor="account-product-image-editingproduct" className="block text-sm font-semibold text-gray-700 mb-2">
                     Product Image {!editingProduct && "*"}
                   </label>
-                  <input
+                  <input id="account-product-image-editingproduct"
                     type="file"
                     accept="image/*"
                     onChange={handleImageChange}

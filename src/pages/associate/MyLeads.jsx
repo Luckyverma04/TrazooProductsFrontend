@@ -9,74 +9,36 @@ const MyLeads = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("ALL");
 
+  const [page, setPage] = useState(1);
+  const [linked, setLinked] = useState(false);
+  const [pages, setPages] = useState(1);
+  const [counts, setCounts] = useState({});
+
   useEffect(() => {
-    // Smooth scroll to top
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-
-    const fetchLeads = async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError("");
       try {
-        const res = await API.get("/api/enquiry/my/leads");
-        setLeads(res.data.leads);
-      } catch (err) {
-        console.error(err);
-        setError("Unable to fetch leads");
+        const params = { page, search: searchTerm, linked, status: filterStatus };
+        const { data } = await API.get("/api/enquiry/my/leads", { signal, params });
+        if (signal.aborted) return;
+        setLeads(data.leads);
+        setCounts(data.counts || {});
+        setPages(Math.max(1, data.pagination.pages));
+      } catch {
+        if (!signal.aborted) setError("Unable to fetch leads");
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
-    };
+    }, 200);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [page, searchTerm, linked, filterStatus]);
 
-    fetchLeads();
-  }, []);
-
-  // Filter leads based on search and status
-  const filteredLeads = leads.filter(lead => {
-    const matchesSearch = lead.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         lead.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         (lead.phone && lead.phone.includes(searchTerm));
-    const matchesStatus = filterStatus === "ALL" || lead.finalStatus === filterStatus;
-    return matchesSearch && matchesStatus;
-  });
-
-  // Get status counts
-  const statusCounts = {
-    ALL: leads.length,
-    IN_PROCESS: leads.filter(l => l.finalStatus === 'IN_PROCESS').length,
-    CONVERTED: leads.filter(l => l.finalStatus === 'CONVERTED').length,
-    NOT_INTERESTED: leads.filter(l => l.finalStatus === 'NOT_INTERESTED').length,
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-orange-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto"></div>
-          <p className="mt-4 text-gray-600 font-medium">Loading your leads...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-orange-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="bg-red-100 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Error Loading Leads</h2>
-          <p className="text-red-500 mb-4">{error}</p>
-          <Link
-            to="/associate"
-            className="inline-flex items-center px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            Back to Dashboard
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const filteredLeads = leads;
+  const statusCounts = { IN_PROCESS: 0, NOT_INTERESTED: 0, CONVERTED: 0, ...counts,
+    ALL: Object.values(counts).reduce((sum, count) => sum + count, 0) };
 
   const getStatusColor = (status) => {
     const colors = {
@@ -134,12 +96,17 @@ const MyLeads = () => {
 
             <div className="flex items-center space-x-3">
               <div className="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-4 py-2 rounded-lg font-semibold text-sm shadow-md">
-                {filteredLeads.length} / {leads.length} Leads
+                {statusCounts[filterStatus]} leads
               </div>
             </div>
           </div>
 
-          {/* Search and Filter Bar */}
+          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            <label><input type="checkbox" checked={linked} onChange={event => { setPage(1); setLinked(event.target.checked); }} /> Linked guest visits</label>
+            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+            Page {page} of {pages}
+            <button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+          </div>
           <div className="mt-4 flex flex-col sm:flex-row gap-3">
             {/* Search Input */}
             <div className="flex-1 relative">
@@ -148,9 +115,9 @@ const MyLeads = () => {
               </svg>
               <input
                 type="text"
-                placeholder="Search by name, email, or phone..."
+                aria-label="Search assigned leads" placeholder="Name, email, company or requirement"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => { setPage(1); setSearchTerm(e.target.value); }}
                 className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               />
             </div>
@@ -160,7 +127,7 @@ const MyLeads = () => {
               {['ALL', 'IN_PROCESS', 'CONVERTED', 'NOT_INTERESTED'].map((status) => (
                 <button
                   key={status}
-                  onClick={() => setFilterStatus(status)}
+                  onClick={() => { setPage(1); setFilterStatus(status); }}
                   className={`px-4 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-all ${
                     filterStatus === status
                       ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-md'
@@ -177,7 +144,7 @@ const MyLeads = () => {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {filteredLeads.length === 0 ? (
+        {loading ? <p role="status">Loading leads…</p> : error ? <p role="alert">{error}</p> : filteredLeads.length === 0 ? (
           <div className="bg-white rounded-xl shadow-lg p-12 text-center">
             <div className="bg-gray-100 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4">
               <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -185,16 +152,18 @@ const MyLeads = () => {
               </svg>
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">
-              {searchTerm || filterStatus !== 'ALL' ? 'No Matching Leads' : 'No Leads Assigned'}
+              {linked || searchTerm || filterStatus !== 'ALL' ? 'No Matching Leads' : 'No Leads Assigned'}
             </h2>
             <p className="text-gray-600">
-              {searchTerm || filterStatus !== 'ALL' 
+              {linked || searchTerm || filterStatus !== 'ALL'
                 ? 'Try adjusting your search or filter criteria' 
                 : "You don't have any leads assigned to you yet. Check back later!"}
             </p>
-            {(searchTerm || filterStatus !== 'ALL') && (
+            {(linked || searchTerm || filterStatus !== 'ALL') && (
               <button
                 onClick={() => {
+                  setLinked(false);
+                  setPage(1);
                   setSearchTerm("");
                   setFilterStatus("ALL");
                 }}
@@ -229,6 +198,7 @@ const MyLeads = () => {
                 {/* Card Body */}
                 <div className="p-5">
                   <h3 className="text-lg font-bold text-gray-900 mb-4 truncate group-hover:text-blue-600 transition-colors">{lead.fullName}</h3>
+                  <p className="mb-2 text-xs text-gray-600">{lead.enquiryType?.replaceAll("_", " ")} · {lead.status}{lead.guestSessionId && " · Guest visit linked"}</p>
                   
                   <div className="space-y-3 mb-5">
                     <div className="flex items-center text-sm text-gray-600 bg-gray-50 p-2 rounded-lg">

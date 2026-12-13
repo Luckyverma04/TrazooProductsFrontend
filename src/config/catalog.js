@@ -1,4 +1,4 @@
-import API from "./api";
+import API, { catalogGeneration } from "./api";
 
 export const CATEGORIES = [
   "Apparel",
@@ -73,7 +73,7 @@ export function getCatalogSeed() {
 }
 
 const pending = new Map();
-export function requestCatalog(debouncedSearch, filters, sortBy, rotationSeed, pageNum = 1) {
+export function requestCatalog(debouncedSearch, filters, sortBy, rotationSeed, pageNum = 1, signal) {
   const params = new URLSearchParams();
   if (debouncedSearch) params.set("q", debouncedSearch);
   if (filters.category.length > 0) {
@@ -97,10 +97,29 @@ export function requestCatalog(debouncedSearch, filters, sortBy, rotationSeed, p
   params.set("limit", String(pageNum === 1 ? 20 : 10));
 
   const url = `/api/products/active?${params}`;
-  if (!pending.has(url)) {
-    pending.set(url, API.get(url).finally(() => pending.delete(url)));
+  const key = `${catalogGeneration()}:${url}`;
+  let entry = pending.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    entry = { controller, consumers: 0 };
+    entry.request = API.get(url, { signal: controller.signal }).finally(() => {
+      if (pending.get(key) === entry) pending.delete(key);
+    });
+    pending.set(key, entry);
   }
-  return pending.get(url);
+  if (!signal) {
+    entry.preloaded = true;
+    return entry.request;
+  }
+  entry.consumers++;
+  const release = () => {
+    if (--entry.consumers === 0 && !entry.preloaded && pending.get(key) === entry) {
+      pending.delete(key);
+      entry.controller.abort();
+    }
+  };
+  signal.addEventListener("abort", release, { once: true });
+  return entry.request.finally(() => signal.removeEventListener("abort", release));
 }
 
 export function loadProductRange(search = "") {

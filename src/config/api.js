@@ -15,7 +15,6 @@ const API = axios.create({
   withCredentials: true,
 });
 
-console.log(`🚀 API initialized with: ${API_URL}`);
 
 // ============================================
 // IN-MEMORY CACHE FOR GET REQUESTS (stale-while-revalidate)
@@ -55,6 +54,9 @@ API.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config;
+    if (axios.isCancel(error) || config?.signal?.aborted || (error.response && error.response.status < 500)) {
+      return Promise.reject(error);
+    }
     // Only retry GET /products/active
     if (
       config &&
@@ -69,8 +71,8 @@ API.interceptors.response.use(
     if (config && config.__retryCount !== undefined && config.__retryCount < config.retry) {
       config.__retryCount++;
       const delay = config.retryDelay * config.__retryCount;
-      console.warn(`🔄 Retry ${config.__retryCount}/${config.retry} for ${config.url} after ${delay}ms`);
       await new Promise((resolve) => setTimeout(resolve, delay));
+      if (config.signal?.aborted) throw new axios.CanceledError();
       return API(config);
     }
 
@@ -107,7 +109,6 @@ API.interceptors.request.use(
             .catch(() => {}).finally(() => refreshing.delete(cacheKey));
         }
         config.fromCatalogCache = true;
-        console.log(`📦 Cache HIT: ${config.url}`);
         // Return cached response by attaching to config
         config.adapter = () => Promise.resolve({
           data: cached.data,
@@ -121,7 +122,6 @@ API.interceptors.request.use(
       }
     }
 
-    console.log(`📤 Request to: ${API_URL}${config.url}`);
     return config;
   },
   (error) => Promise.reject(error)
@@ -132,9 +132,6 @@ API.interceptors.request.use(
 // ============================================
 API.interceptors.response.use(
   (response) => {
-    console.log(
-      `✅ Response from: ${response.config.baseURL}${response.config.url}`
-    );
 
     if (/^\/api\/products(?:\/|$)/.test(response.config.url) && ["post", "put", "patch", "delete"].includes(response.config.method)) {
       generation++;
@@ -148,12 +145,12 @@ API.interceptors.response.use(
       response.status === 200
     ) {
       const cacheKey = getCacheKey(response.config);
+      cache.delete(cacheKey);
       if (cache.size >= 100) cache.delete(cache.keys().next().value);
       cache.set(cacheKey, {
         data: response.data,
         timestamp: Date.now(),
       });
-      console.log(`📦 Cache SET: ${response.config.url}`);
     }
 
     return response;
@@ -165,7 +162,7 @@ API.interceptors.response.use(
     if ((status === 401 || (status === 403 && adminPage)) &&
         token && error.config?.headers?.Authorization === `Bearer ${token}`) {
       storageUtils.clearAuth();
-      window.location.replace(adminPage ? "/admin/login" : "/auth");
+      window.dispatchEvent(new CustomEvent("session-ended", { detail: adminPage ? "/admin/login" : "/auth" }));
     }
 
     return Promise.reject(error);
@@ -176,8 +173,9 @@ API.interceptors.response.use(
 // CACHE UTILITIES
 // ============================================
 export const apiCache = {
-  clear: () => cache.clear(),
+  clear: () => { generation++; cache.clear(); },
   clearPattern: (pattern) => {
+    if ("/api/products/active".includes(pattern)) generation++;
     for (const key of cache.keys()) {
       if (key.includes(pattern)) cache.delete(key);
     }
@@ -185,4 +183,5 @@ export const apiCache = {
   get: (key) => cache.get(key),
 };
 
+export const catalogGeneration = () => generation;
 export default API;

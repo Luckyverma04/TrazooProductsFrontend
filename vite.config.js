@@ -209,10 +209,6 @@ export default defineConfig({
           'vendor-spline': [
             '@splinetool/react-spline',
           ],
-          // Smooth scrolling
-          'vendor-lenis': [
-            '@studio-freight/lenis',
-          ],
         },
         // Better chunk naming for caching
         chunkFileNames: 'assets/js/[name]-[hash].js',
