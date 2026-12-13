@@ -183,12 +183,6 @@ export default defineConfig({
           if (pkg.startsWith('three/')) return 'three-core';
           if (pkg.startsWith('@react-three/fiber/')) return 'three-fiber';
           if (pkg.startsWith('@react-three/drei/') || pkg.startsWith('three-stdlib/')) return 'three-controls';
-          if (/^(react|react-dom|react-router|react-router-dom|scheduler)\//.test(pkg)) return 'vendor-react';
-          if (pkg.startsWith('recharts/')) return 'vendor-charts';
-          if (pkg.startsWith('lucide-react/')) return 'vendor-icons';
-          if (pkg.startsWith('framer-motion/')) return 'vendor-animation';
-          if (pkg.startsWith('axios/')) return 'vendor-utils';
-          if (pkg.startsWith('@splinetool/')) return 'vendor-spline';
         },
         // Better chunk naming for caching
         chunkFileNames: 'assets/js/[name]-[hash].js',

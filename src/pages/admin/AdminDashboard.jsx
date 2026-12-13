@@ -2,7 +2,7 @@ import { LeadScore, ScoreFilter } from "../../components/LeadScore";
 import useLatestRequest from "../../hooks/useLatestRequest";
 import { Journey } from "../../components/admin/GuestJourneys";
 import AdminUsersTab from "../../components/admin/AdminUsersTab";
-import { memo, useRef, useImperativeHandle, useState, useEffect, useCallback } from "react";
+import { memo, useMemo, useRef, useImperativeHandle, useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import {
   LogOut,
@@ -32,21 +32,7 @@ import {
   Key,
   Trash2,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Legend,
-  CartesianGrid,
-  Tooltip,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
+import ChartWidget, { WidgetBoundary } from "../../components/admin/ChartWidget";
 import API, { apiCache } from "../../config/api";
 import storageUtils from "../../utils/storageUtils";
 import FootprintsTab from "../../components/admin/FootprintsTab";
@@ -506,7 +492,15 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
   });
 
   const overviewKpis = overviewData?.kpis || {};
-  const overviewCharts = overviewData?.charts || {};
+  const overviewCharts = useMemo(() => {
+    const charts = overviewData?.charts;
+    const rows = value => Array.isArray(value) ? value.filter(row => row && typeof row === "object") : [];
+    return {
+      enquiryTrend: rows(charts?.enquiryTrend),
+      productCategoryBreakdown: rows(charts?.productCategoryBreakdown),
+      statusBreakdown: rows(charts?.statusBreakdown),
+    };
+  }, [overviewData]);
   const recentActivity = overviewData?.recentActivity || {};
 
   return (
@@ -777,21 +771,21 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
 
               {/* Overview Charts */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <EnquiryTrendChart overviewCharts={overviewCharts} dateRange={dateRange} overviewUpdated={overviewUpdated} />
+                <WidgetBoundary><EnquiryTrendChart overviewCharts={overviewCharts} dateRange={dateRange} overviewUpdated={overviewUpdated} /></WidgetBoundary>
 
-                <LeadMixCard
+                <WidgetBoundary><LeadMixCard
                   statusBreakdown={overviewCharts.statusBreakdown}
                   kpis={overviewKpis}
                   loaded={Boolean(overviewData)}
                   rangeLabel={RANGE_LABELS[dateRange]}
-                />
+                /></WidgetBoundary>
               </div>
 
-              <DailyEnquiryTable rows={overviewCharts.enquiryTrend} range={dateRange} />
+              <WidgetBoundary><DailyEnquiryTable rows={overviewCharts.enquiryTrend} range={dateRange} /></WidgetBoundary>
 
               {/* Catalog Category Breakdown + Recent Activity */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <CategoryChart overviewCharts={overviewCharts} />
+                <WidgetBoundary><CategoryChart overviewCharts={overviewCharts} /></WidgetBoundary>
 
                 {/* Recent Activity across all 3 Lead Models */}
                 <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
@@ -1382,14 +1376,14 @@ const AdminDashboard = ({ defaultTab = "overview" }) => {
           {/* ===== VISITOR & PRODUCT FOOTPRINTS TAB ===== */}
           {activeTab === "footprints" && (
             <div className="space-y-4">
-              {!loadingFootprints && footprintsData && <TimeSpentSummary data={footprintsData} />}
-              <FootprintsTab
+              {!loadingFootprints && footprintsData && <WidgetBoundary><TimeSpentSummary data={footprintsData} /></WidgetBoundary>}
+              <WidgetBoundary><FootprintsTab
               updatedAt={footprintsUpdated}
               data={footprintsData}
               loading={loadingFootprints}
               range={dateRange}
               onRangeChange={setDateRange}
-            />
+            /></WidgetBoundary>
             </div>
           )}
         </div>
@@ -1442,16 +1436,7 @@ const LeadMixCard = memo(function LeadMixCard({ statusBreakdown, kpis, loaded, r
       ) : (
         <>
           <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={75} isAnimationActive={false}>
-                  {data.map((d, i) => (
-                    <Cell key={d.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value, name) => [`${value} (${share(value)})`, name]} />
-              </PieChart>
-            </ResponsiveContainer>
+            <ChartWidget type="StatusMix" data={data} PIE_COLORS={PIE_COLORS} share={share} />
           </div>
           <ul className="mt-3 space-y-1.5 text-xs">
             {data.map((d, i) => (
@@ -1950,24 +1935,7 @@ const EnquiryTrendChart = memo(function EnquiryTrendChart({ overviewCharts, date
         </div>
       ) : (
         <div className="h-56 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={overviewCharts.enquiryTrend}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-              <XAxis dataKey="_id" tickFormatter={formatDay} tick={{ fontSize: 11, fill: "#4B5563" }} />
-              <Legend />
-              <YAxis label={{ value: "Enquiries", angle: -90, position: "insideLeft" }} allowDecimals={false} tick={{ fontSize: 11, fill: "#4B5563" }} />
-              <Tooltip labelFormatter={formatDay} />
-              <Area
-                type="monotone"
-                dataKey="count"
-                name="Enquiries"
-                stroke="#DF4607"
-                fill="#FDBA74"
-                fillOpacity={0.45}
-                strokeWidth={2}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          <ChartWidget type="Trend" overviewCharts={overviewCharts} formatDay={formatDay} />
         </div>
       )}
     </div>
@@ -1984,25 +1952,7 @@ const CategoryChart = memo(function CategoryChart({ overviewCharts }) {
         <p className="text-xs text-gray-500 py-8 text-center">No active products.</p>
       ) : (
         <div className="h-56 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={overviewCharts.productCategoryBreakdown.slice(0, 8)}
-              margin={{ bottom: 24 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-              <XAxis
-                dataKey="_id"
-                tick={{ fontSize: 10, fill: "#4B5563" }}
-                angle={-15}
-                textAnchor="end"
-                height={50}
-              />
-              <Legend />
-              <YAxis label={{ value: "Products", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
-              <Tooltip />
-              <Bar dataKey="count" name="SKUs" fill="#D97706" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          <ChartWidget type="Categories" overviewCharts={overviewCharts} />
         </div>
       )}
     </div>

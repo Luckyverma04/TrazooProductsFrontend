@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
 import storageUtils from "../../utils/storageUtils";
 import { API_URL } from "../../config/api";
-import { clearEventQueue, IGNORE_FOOTPRINT_KEY, SESSION_KEY, VISITOR_KEY } from "../../hooks/useFootprintTracker";
+import { clearEventQueue, IGNORE_FOOTPRINT_KEY } from "../../hooks/useFootprintTracker";
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -30,8 +30,8 @@ const AdminLogin = () => {
         if (role === "admin") {
           navigate("/admin/dashboard", { replace: true });
         }
-      } catch (err) {
-        console.error("Error parsing user:", err);
+      } catch {
+        storageUtils.clearAuth();
       }
     }
   }, [navigate]);
@@ -39,29 +39,6 @@ const AdminLogin = () => {
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (error) setError("");
-  };
-
-  // Purge footprints and set ignore flag
-  const handleInternalLogin = async () => {
-    // Set ignore flag
-    localStorage.setItem(IGNORE_FOOTPRINT_KEY, "true");
-    // Clear any queued events
-    clearEventQueue();
-    // Fire non-blocking purge request
-    const sessionId = sessionStorage.getItem(SESSION_KEY);
-    const visitorId = localStorage.getItem(VISITOR_KEY);
-    if (sessionId || visitorId) {
-      try {
-        await fetch(`${API_URL}/api/analytics/footprint/purge-internal`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ sessionId, visitorId }),
-        });
-      } catch {
-        // Non-blocking, ignore errors
-      }
-    }
   };
 
   const handleSubmit = async (e) => {
@@ -86,6 +63,7 @@ const AdminLogin = () => {
       }
 
       const { token, user } = data;
+      if (!token || !user) throw new Error("Invalid login response");
 
       // Normalize role: support both `role` string and `isAdmin` boolean from backend
       const normalizedUser = {
@@ -102,7 +80,8 @@ const AdminLogin = () => {
       storageUtils.setItem("user", JSON.stringify(normalizedUser));
 
       // Handle internal user footprint cleanup
-      await handleInternalLogin(normalizedUser, token);
+      clearEventQueue();
+      storageUtils.setItem(IGNORE_FOOTPRINT_KEY, "true");
 
       navigate("/admin/dashboard", { replace: true });
     } catch (err) {
