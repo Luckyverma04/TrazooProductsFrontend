@@ -15,18 +15,7 @@ import {
   Loader2,
   Search,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from "recharts";
+import ChartWidget from "./ChartWidget";
 
 const eventLabel = value => String(value || "").toLowerCase().replaceAll("_", " ").replace(/^./, char => char.toUpperCase());
 
@@ -70,28 +59,32 @@ function shortRouteLabel(route = "") {
   return parts.map(part => part.replace(/[-_]/g, " ").replace(/^./, c => c.toUpperCase())).join(" › ") || "Home";
 }
 
+function rows(value) {
+  return Array.isArray(value) ? value.filter(row => row && typeof row === "object") : [];
+}
+
 function FootprintsTab({ updatedAt, data, loading, range, onRangeChange }) {
   const [activeProductTab, setActiveProductTab] = useState("viewed");
 
   const overview = useMemo(() => data?.overview || {}, [data]);
-  const topPages = useMemo(() => data?.topPages || [], [data]);
-  const avgTimePerPage = useMemo(() => overview.avgTimePerPage || [], [overview]);
-  const eventTypeBreakdown = useMemo(() => data?.eventTypeBreakdown || [], [data]);
+  const topPages = useMemo(() => rows(data?.topPages), [data]);
+  const avgTimePerPage = useMemo(() => rows(overview.avgTimePerPage), [overview]);
+  const eventTypeBreakdown = useMemo(() => rows(data?.eventTypeBreakdown), [data]);
   const topProducts = data?.topProducts || {};
   const charts = useMemo(() => data?.charts || {}, [data]);
 
   // Merge eventsOverTime and sessionsOverTime by date for clean comparison chart
   const activitySeries = useMemo(() => {
     const map = new Map();
-    for (const item of charts.eventsOverTime || []) {
+    for (const item of rows(charts.eventsOverTime)) {
       map.set(item.date, { date: item.date, events: item.count, sessions: 0 });
     }
-    for (const item of charts.sessionsOverTime || []) {
+    for (const item of rows(charts.sessionsOverTime)) {
       const existing = map.get(item.date) || { date: item.date, events: 0, sessions: 0 };
       existing.sessions = item.count;
       map.set(item.date, existing);
     }
-    return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+    return Array.from(map.values()).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   }, [charts]);
 
   // Combine page views + avg dwell time per route for unified page metrics table
@@ -108,7 +101,7 @@ function FootprintsTab({ updatedAt, data, loading, range, onRangeChange }) {
 
   const activeProductConfig =
     PRODUCT_TABS.find((t) => t.id === activeProductTab) || PRODUCT_TABS[0];
-  const activeProductList = topProducts[activeProductConfig.id] || [];
+  const activeProductList = rows(topProducts[activeProductConfig.id]);
 
   if (loading && !data) {
     return (
@@ -212,31 +205,7 @@ function FootprintsTab({ updatedAt, data, loading, range, onRangeChange }) {
             <EmptyChartState label="No page dwell events recorded yet for this window." />
           ) : (
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={avgTimePerPage.slice(0, 8).map((p) => ({
-                    ...p,
-                    shortRoute: shortRouteLabel(p.route),
-                  }))}
-                  margin={{ top: 8, right: 12, left: -12, bottom: 24 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis
-                    dataKey="shortRoute"
-                    tick={{ fontSize: 11, fill: "#4B5563" }}
-                    angle={-15}
-                    textAnchor="end"
-                    height={50}
-                  />
-                  <YAxis label={{ value: "Seconds", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <Tooltip
-                    formatter={(val) => [`${formatDuration(val)}`, "Avg Dwell Time"]}
-                    labelFormatter={(_, payload) => shortRouteLabel(payload?.[0]?.payload?.route)}
-                  />
-                  <Legend />
-                  <Bar name="Average time (seconds)" dataKey="avgTimeSeconds" fill="#DF4607" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <ChartWidget type="Dwell" avgTimePerPage={avgTimePerPage} shortRouteLabel={shortRouteLabel} formatDuration={formatDuration} />
             </div>
           )}
         </div>
@@ -253,26 +222,7 @@ function FootprintsTab({ updatedAt, data, loading, range, onRangeChange }) {
             <EmptyChartState label="No page view data available yet." />
           ) : (
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={pageMetrics.slice(0, 8)}
-                  margin={{ top: 8, right: 12, left: -12, bottom: 24 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis
-                    dataKey="shortRoute"
-                    tick={{ fontSize: 11, fill: "#4B5563" }}
-                    angle={-15}
-                    textAnchor="end"
-                    height={50}
-                  />
-                  <YAxis label={{ value: "Count", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <Tooltip labelFormatter={(_, payload) => shortRouteLabel(payload?.[0]?.payload?.route)} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="views" name="Page Views" fill="#0F172A" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="uniqueSessions" name="Sessions" fill="#F59E0B" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <ChartWidget type="Views" pageMetrics={pageMetrics} shortRouteLabel={shortRouteLabel} />
             </div>
           )}
         </div>
@@ -289,34 +239,7 @@ function FootprintsTab({ updatedAt, data, loading, range, onRangeChange }) {
             <EmptyChartState label="No daily activity series recorded yet." />
           ) : (
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={activitySeries}
-                  margin={{ top: 8, right: 12, left: -12, bottom: 8 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis dataKey="date" tickFormatter={formatDay} tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <YAxis label={{ value: "Count", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <Tooltip labelFormatter={formatDay} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Line
-                    type="monotone"
-                    dataKey="events"
-                    name="Events"
-                    stroke="#DF4607"
-                    strokeWidth={2}
-                    dot={{ r: 3 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="sessions"
-                    name="Sessions"
-                    stroke="#0F172A"
-                    strokeWidth={2}
-                    dot={{ r: 3 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <ChartWidget type="Activity" activitySeries={activitySeries} formatDay={formatDay} />
             </div>
           )}
         </div>
@@ -333,26 +256,7 @@ function FootprintsTab({ updatedAt, data, loading, range, onRangeChange }) {
             <EmptyChartState label="No footprint events captured yet." />
           ) : (
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={eventTypeBreakdown}
-                  margin={{ top: 8, right: 12, left: -12, bottom: 20 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis
-                    dataKey="eventType"
-                    tickFormatter={eventLabel}
-                    tick={{ fontSize: 10, fill: "#4B5563" }}
-                    angle={-15}
-                    textAnchor="end"
-                    height={50}
-                  />
-                  <YAxis label={{ value: "Events", angle: -90, position: "insideLeft" }} tick={{ fontSize: 11, fill: "#4B5563" }} />
-                  <Tooltip labelFormatter={eventLabel} />
-                  <Legend />
-                  <Bar dataKey="count" name="Events" fill="#2563EB" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <ChartWidget type="Events" eventTypeBreakdown={eventTypeBreakdown} eventLabel={eventLabel} />
             </div>
           )}
         </div>

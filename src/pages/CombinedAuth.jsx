@@ -3,7 +3,7 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
 import storageUtils from "../utils/storageUtils";
-import { clearEventQueue, IGNORE_FOOTPRINT_KEY, SESSION_KEY, VISITOR_KEY } from "../hooks/useFootprintTracker";
+import { clearEventQueue, IGNORE_FOOTPRINT_KEY } from "../hooks/useFootprintTracker";
 
 const API = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000" : "");
 
@@ -36,9 +36,10 @@ const CombinedAuth = () => {
     if (token && rawUser) {
       try {
         const user = JSON.parse(rawUser);
+        if (!user || typeof user.role !== "string") throw new Error("Invalid session");
         navigate(loginDestination(user.role), { replace: true });
-      } catch (err) {
-        console.error("Error parsing user:", err);
+      } catch {
+        storageUtils.clearAuth();
       }
     }
   }, [navigate]);
@@ -86,32 +87,6 @@ const CombinedAuth = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Purge footprints and set ignore flag for internal users
-  const handleInternalLogin = async (user) => {
-    const role = user.role?.toLowerCase();
-    if (role === "admin" || role === "associate") {
-      // Set ignore flag
-      localStorage.setItem(IGNORE_FOOTPRINT_KEY, "true");
-      // Clear any queued events
-      clearEventQueue();
-      // Fire non-blocking purge request
-      const sessionId = sessionStorage.getItem(SESSION_KEY);
-      const visitorId = localStorage.getItem(VISITOR_KEY);
-      if (sessionId || visitorId) {
-        try {
-          await fetch(`${API}/api/analytics/footprint/purge-internal`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ sessionId, visitorId }),
-          });
-        } catch {
-          // Non-blocking, ignore errors
-        }
-      }
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     
@@ -129,13 +104,17 @@ const CombinedAuth = () => {
         });
 
         const { token, user } = res.data;
+        if (!token || !user || typeof user.role !== "string") throw new Error("Invalid login response");
 
         // ✅ Use storageUtils instead of localStorage
         storageUtils.setItem("token", token);
         storageUtils.setItem("user", JSON.stringify(user));
 
         // Handle internal user footprint cleanup
-        await handleInternalLogin(user, token);
+        clearEventQueue();
+        if (["admin", "associate"].includes(user.role?.toLowerCase())) {
+          storageUtils.setItem(IGNORE_FOOTPRINT_KEY, "true");
+        }
 
         navigate(loginDestination(user.role), { replace: true });
       } else {
